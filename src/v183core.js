@@ -123,6 +123,92 @@ const V183 = (() => {
   V.gaps = (lastT, nowT, tfSec) => { const s = tfSec || 60, a = Math.floor(lastT / s) * s, b = Math.floor(nowT / s) * s, out = []; for (let t = a + s; t < b && out.length < 5000; t += s) out.push(t); return out; };
   /* replay a shadow bracket over bars (t, o, h, l, c) seen while the socket was down: the stop wins a bar that touches both */
   V.replay = (br, bars) => { const long = br.side !== 'short'; for (const b of bars || []) { const t = b[0], h = b[2], l = b[3]; const hitS = br.stop > 0 && (long ? l <= br.stop : h >= br.stop), hitT = br.tp1 > 0 && (long ? h >= br.tp1 : l <= br.tp1); if (hitS) return { state: 'stopped', t, px: br.stop }; if (hitT) return { state: 'tp1', t, px: br.tp1 }; } return { state: 'open' }; };
+  /* ══ 9. v18.3.2 navigation history stack + contextual return pill + slide-over chart peek ══
+     · navSnap     one normalised, sanitised UI snapshot (tab, sub-mode, filter, view, timeframes, density, Safe Only, zoom / pan, symbol, scroll)
+     · navHistory  monotonic back / forward stacks (max 30 each): a new capture clears forward, identical captures collapse (first one wins)
+     · navLabel    the Bullion Gold pill text ("← Bubbles · 1m", "← Alpha Recs", "← Co-Pilot · BTC 1h")
+     · navAction   Alt+← / Alt+→ and hardware mouse buttons 3 / 4 (Back / Forward) → 'back' | 'forward'
+     · peekKey     Space toggles the slide-over (never while typing), Esc closes it (Shift+Esc stays FLATTEN ALL)
+     · peekOrder   BUY / SELL / SWAP / 1.5× ATR bracket order objects, sized from a $ risk budget, ready for the Lane 18 firewall
+     · peekBars    vault rows → ascending, de-duplicated, OHLC-consistent bars · peekGeom → candle rectangles (bodies ≥ 1 px) */
+  V.PATCH = '18.3.2'; V.NAV_MAX = 30;
+  V.NAV_FIELDS = ['tabId', 'subMode', 'assetFilter', 'viewMode', 'timeframe', 'density', 'safeOnly', 'bubbleZoom', 'bubblePanX', 'bubblePanY', 'symbol', 'scrollTop'];
+  V.NAV_TABS = { alpha: 'Alpha Recs', botradar: 'Bot Radar', brain: 'Terminal Brain', fleet: 'Live Bot', markets: 'Co-Pilot', port: 'Portfolio', journal: 'Journal' };
+  V.NAV_SUBS = { botradar: { pulse: 'Bubbles', radar: 'Sweep Radar' }, brain: { lab: 'Pine Lab', reactor: 'Reactor' }, fleet: { pos: 'Positions', prop: 'Prop Challenges' } };
+  const navTxt = (s, n) => String(s == null ? '' : s).replace(/[<>"'`&\\\u0000-\u001f\u007f]/g, '').trim().slice(0, n || 64);
+  const navNum = (v, d, lo, hi) => { const n = +v; return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+  V.navSnap = (o) => {
+    const x = o || {};
+    return { tabId: navTxt(x.tabId, 24) || 'markets', subMode: navTxt(x.subMode, 24), assetFilter: navTxt(x.assetFilter, 16) || 'all', viewMode: navTxt(x.viewMode, 16), timeframe: navTxt(x.timeframe, 8), chartTf: navTxt(x.chartTf, 8), density: navTxt(x.density, 2) || '1', safeOnly: x.safeOnly !== false, bubbleZoom: V.clampZoom(navNum(x.bubbleZoom, 1, 0.65, 2)), bubblePanX: Math.round(navNum(x.bubblePanX, 0, -4000, 4000)), bubblePanY: Math.round(navNum(x.bubblePanY, 0, -4000, 4000)), symbol: navTxt(x.symbol, 120), scrollTop: Math.round(navNum(x.scrollTop, 0, 0, 1e7)) };
+  };
+  /* identity without the scroll offset: two captures of the same view collapse into one history entry */
+  V.navKey = (s) => { const x = V.navSnap(s); return [x.tabId, x.subMode, x.assetFilter, x.viewMode, x.timeframe, x.chartTf, x.density, x.safeOnly ? 1 : 0, x.bubbleZoom.toFixed(2), x.bubblePanX, x.bubblePanY, x.symbol].join('|'); };
+  V.navSame = (a, b) => !!a && !!b && V.navKey(a) === V.navKey(b);
+  V.navHistory = (max) => {
+    const cap = Math.max(1, +max || V.NAV_MAX), H = { back: [], fwd: [], seq: 0, pushes: 0 };
+    const stamp = (s) => { const x = V.navSnap(s); x.seq = ++H.seq; return x; };
+    const trim = (a) => { if (a.length > cap) a.splice(0, a.length - cap); };
+    H.push = (s) => { const x = V.navSnap(s), top = H.back[H.back.length - 1]; if (top && V.navSame(top, x)) return null; const e = stamp(x); H.back.push(e); trim(H.back); H.fwd.length = 0; H.pushes++; return e; };
+    /* step back / forward from the current view: the current view goes on the opposite stack; entries equal to it are skipped */
+    H.step = (dir, cur) => {
+      const from = dir === 'forward' ? H.fwd : H.back, to = dir === 'forward' ? H.back : H.fwd;
+      while (from.length && cur && V.navSame(from[from.length - 1], cur)) from.pop();
+      if (!from.length) return null; const e = from.pop(); if (cur) { to.push(stamp(cur)); trim(to); } return e;
+    };
+    H.canBack = () => H.back.length > 0; H.canForward = () => H.fwd.length > 0; H.size = () => H.back.length + H.fwd.length;
+    H.peek = () => H.back[H.back.length - 1] || null;
+    return H;
+  };
+  V.navLabel = (s) => {
+    const x = V.navSnap(s), subs = V.NAV_SUBS[x.tabId], base = (subs && subs[x.subMode]) || V.NAV_TABS[x.tabId] || x.tabId;
+    let tail = '';
+    if (x.tabId === 'botradar' && x.subMode === 'pulse' && x.timeframe) tail = x.timeframe;
+    else if (x.tabId === 'markets' && x.symbol) tail = (x.symbol.startsWith('oc:') ? V.short(x.symbol.split(':')[2] || '', 4, 3) : x.symbol.replace(/-USD.*$/, '')) + (x.chartTf ? ' ' + x.chartTf : '');
+    else if (x.tabId === 'alpha' && x.assetFilter && x.assetFilter !== 'all') tail = x.assetFilter === 'onchain' || x.assetFilter === 'dex' ? 'On-Chain DEX' : x.assetFilter[0].toUpperCase() + x.assetFilter.slice(1);
+    return navTxt('← ' + base + (tail ? ' · ' + tail : ''), 40);
+  };
+  V.navAction = (e) => {
+    if (!e) return null;
+    if (e.type === 'mouseup' || e.type === 'auxclick' || e.type === 'mousedown') return e.button === 3 ? 'back' : e.button === 4 ? 'forward' : null;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) return e.key === 'ArrowLeft' ? 'back' : e.key === 'ArrowRight' ? 'forward' : null;
+    return null;
+  };
+  V.peekKey = (e, typing, open, hasTarget) => {
+    if (!e || typing || e.ctrlKey || e.metaKey || e.altKey) return null;
+    if (e.key === 'Escape') return open && !e.shiftKey ? 'close' : null;
+    if ((e.key === ' ' || e.code === 'Space') && !e.shiftKey) return open ? 'close' : hasTarget ? 'open' : null;
+    return null;
+  };
+  V.PEEK_TFS = ['1m', '5m', '15m', '1h', '4h'];
+  V.PEEK_ACTS = [['buy', 'BUY'], ['sell', 'SELL'], ['swap', 'SWAP'], ['bracket', '1.5× ATR Bracket']];
+  /* sizing: usd so that a 1.5× ATR stop risks riskUsd, clamped to $10…$1,000; SWAP is On-Chain DEX only (DEX slippage 0.5 %) */
+  V.peekOrder = (kind, sym, mk, atr, opt) => {
+    const o = opt || {}, s = String(sym || ''), px = +mk, a = Math.max(+atr > 0 ? +atr : px * 0.01, px * 0.0025), oc = s.startsWith('oc:'); // ATR floor 0.25 % of price: a quiet tape never yields a cents-wide stop
+    if (!(px > 0)) return { err: 'no price yet' };
+    if (!['buy', 'sell', 'swap', 'bracket'].includes(kind)) return { err: 'unknown action' };
+    if (kind === 'swap' && !oc) return { err: 'SWAP is for On-Chain DEX tokens: use BUY / SELL' };
+    const side = kind === 'sell' ? 'sell' : 'buy', risk = 1.5 * a, stop = side === 'buy' ? px - risk : px + risk, tp1 = side === 'buy' ? px + 2 * risk : px - 2 * risk;
+    const usd = Math.max(10, Math.min(1000, (+o.riskUsd || 100) / Math.max(1e-9, risk / px)));
+    return { sym: s, side, kind, type: kind === 'bracket' ? 'BRACKET' : kind === 'swap' ? 'SWAP' : 'MARKET', usd, riskUsd: (usd / px) * risk, entry: px, stop, tp1, slipPct: oc ? 0.5 : 0.1, mode: o.mode === 'LIVE' ? 'LIVE' : 'PAPER' };
+  };
+  V.peekBars = (rows, n) => {
+    const by = new Map();
+    for (const r of rows || []) {
+      const b = Array.isArray(r) ? { t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] || 0 } : { t: +r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c, v: +r.v || 0 };
+      if (![b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) || !(b.c > 0) || !(b.o > 0)) continue;
+      if (b.h < b.l) { const t = b.h; b.h = b.l; b.l = t; } b.h = Math.max(b.h, b.o, b.c); b.l = Math.min(b.l, b.o, b.c); by.set(b.t, b);
+    }
+    return [...by.values()].sort((p, q) => p.t - q.t).slice(-(n || 120));
+  };
+  /* vault bars synthesised offline can sit on another price scale: re-anchor them to the live mark (same rule as the v18.3.1 loader) */
+  V.peekScale = (bars, mark) => { const bs = bars || [], m = +mark, last = bs.length ? bs[bs.length - 1].c : 0; if (!(m > 0) || !(last > 0) || Math.abs(last / m - 1) <= 0.2) return bs; const k = m / last; return bs.map((b) => Object.assign({}, b, { o: b.o * k, h: b.h * k, l: b.l * k, c: b.c * k })); };
+  V.peekGeom = (bars, W, H, pad) => {
+    const p = pad == null ? 6 : pad, bs = bars || []; if (!bs.length || !(W > 0) || !(H > 0)) return { candles: [], lo: 0, hi: 0 };
+    let lo = Infinity, hi = -Infinity; for (const b of bs) { if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
+    if (hi <= lo) { hi = lo * 1.001 + 1e-9; lo = lo * 0.999; }
+    const sx = (W - 2 * p) / bs.length, y = (v) => p + (H - 2 * p) * (1 - (v - lo) / (hi - lo)), w = Math.max(1, sx * 0.7);
+    return { lo, hi, candles: bs.map((b, i) => { const yo = y(b.o), yc = y(b.c), top = Math.min(yo, yc), h = Math.max(1, Math.abs(yc - yo)); return { x: p + i * sx + (sx - w) / 2, w, top, h, yH: y(b.h), yL: y(b.l), up: b.c >= b.o }; }) };
+  };
   return V;
 })();
 if (typeof module !== 'undefined') module.exports = V183;

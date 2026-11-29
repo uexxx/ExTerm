@@ -4,7 +4,7 @@
 
 <div align="center">
 
-# ExTerm v18.3
+# ExTerm v18.3.2
 
 ### The $0, local-first trading workstation for stocks, crypto and on-chain DEX tokens, with a Quant Lab that coaches you, a Bot Fleet you arm deliberately, and a native Android app.
 
@@ -13,10 +13,10 @@ and live signals go only to a bot you run yourself on `127.0.0.1`, HMAC-signed a
 
 <img src="docs/screenshots/01-hero-chart-gex-dom.png" alt="ExTerm Markets terminal at 1440×900 (2× Retina): BTC candles with the plotted morning levels (previous day high, low and close, pivot, R1, S1), the GEX flip, call wall and put wall lines, the one-line Reach strip with the R:R, 2×2 and smart-trail tools under the navigation, the 6-timeframe confluence pill in the header and the Live Tape" width="100%">
 
-**[Launch](#-30-second-local-launch)** · **[What's new](#-whats-new-in-v183)** · **[Screenshots](#-v182-tour)** · **[Android](#-android-app)** · **[Verify](#-how-to-verify-official-builds)** · **[Build & test](#-build--test)** · **[Security](#-security)** · **[License](#-license)**
+**[Launch](#-30-second-local-launch)** · **[What's new](#-whats-new-in-v1832)** · **[Screenshots](#-v1832-tour)** · **[Android](#-android-app)** · **[Verify](#-how-to-verify-official-builds)** · **[Build & test](#-build--test)** · **[Security](#-security)** · **[License](#-license)**
 
 <p>
-  <a href="https://github.com/uexxx/ExTerm/releases/latest"><img src="https://img.shields.io/badge/download-v18.3-F5C84B?style=for-the-badge" alt="Download v18.3"></a>
+  <a href="https://github.com/uexxx/ExTerm/releases/latest"><img src="https://img.shields.io/badge/download-v18.3.2-F5C84B?style=for-the-badge" alt="Download v18.3.2"></a>
   <a href="https://github.com/uexxx/ExTerm/releases/latest"><img src="https://img.shields.io/badge/Android-APK-2fd08a?style=for-the-badge" alt="Android APK"></a>
   <img src="https://img.shields.io/badge/price-%240-2fd08a?style=for-the-badge" alt="$0">
   <img src="https://img.shields.io/badge/indicators-137-F5C84B?style=for-the-badge" alt="137 indicators">
@@ -58,6 +58,23 @@ Useful flags: `python3 serve.py 9000` (other port) · `--no-browser` · `--docto
 > proxies only an allow-list of public market-data hosts, on `localhost`, behind a fresh per-launch token.
 
 ---
+
+## 🎯 What's new in v18.3.2
+
+Get back to where you were, and look at a chart without leaving where you are.
+
+- **Back / forward history (Alt+← / Alt+→ / mouse Back & Forward).** Every tab switch, sub-mode switch and drill-down saves the
+  whole view first: tab, sub-mode, asset filter, view, Pulse window, Co-Pilot timeframe, density, Safe Only, bubble zoom and
+  pan, symbol and scroll offset (30 deep). Stepping back restores all of it in one synchronous pass, with no filter reset.
+- **Bullion Gold `← Back` pill.** After you drill down (bubble → chart, Alpha Recs Open Chart → chart, Open Full Positions →
+  04), a one-line `← Bubbles · 1m` / `← Alpha Recs` / `← Co-Pilot · BTC 15m` pill appears next to the symbol in the 48px header.
+  One click returns to that view.
+- **Space / middle-click peek.** Over Market Bubbles and Alpha Recs, Space or a middle-click opens a right-hand drawer with
+  vault candles and BUY / SELL / SWAP / 1.5× ATR Bracket, without switching tabs. Every order passes the Lane 18 firewall with
+  the order's own PAPER / LIVE mode. Esc or Space closes the drawer.
+- **Bubble camera pan:** drag to pan; Reset View (0) re-centres zoom and pan.
+
+<img src="docs/screenshots/48-spacebar-peek-drawer.png" alt="02 Market Bubbles & Surge Pulse with the Space slide-over drawer open on ETH: 1m vault candles, 1.5× ATR entry / stop / TP1, BUY, SELL and the gold 1.5× ATR Bracket button, Lane 18 note" width="100%">
 
 ## 🎯 What's new in v18.3
 
@@ -516,6 +533,22 @@ Full notes: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
+## 🖼 v18.3.2 tour
+
+All captured at 1440 × 900, 2× Retina, from the offline launcher (`node tools/capture-v1832.js`).
+
+<img src="docs/screenshots/46-market-bubbles-surge-pulse.png" alt="02 Bot Radar → Market Bubbles & Surge Pulse: All · Bubbles · 1m buy pressure · density 2×, Bullion Gold gainers and Crimson losers, zoomed and panned" width="100%">
+
+<img src="docs/screenshots/47-back-pill-copilot-chart.png" alt="05 Co-Pilot chart after a bubble drill-down, with the Bullion Gold ← Bubbles · 1m return pill beside the active symbol in the 48px header" width="100%">
+
+<img src="docs/screenshots/49-alpha-recs-peek.png" alt="01 24/7 Alpha Recs with the middle-click slide-over chart and quick-bracket drawer open on a rec" width="49%"> <img src="docs/screenshots/55-alpha-recs-grid.png" alt="01 24/7 Alpha Recs aligned grid: tier, symbol and setup, score, entry, stop, TP1, R:R, status" width="49%">
+
+<img src="docs/screenshots/54-onchain-dex-pulse-tiles.png" alt="Market Bubbles & Surge Pulse filtered to On-Chain DEX, Tiles view" width="49%"> <img src="docs/screenshots/50-co-pilot-chart.png" alt="05 Co-Pilot chart with the compact Positions strip and the sticky BUY | SELL ticket" width="49%">
+
+<img src="docs/screenshots/53-3d-gyroscopic-reactor.png" alt="03 Terminal Brain: the 3D Gyroscopic Neural Reactor with two tilted rings and five neural clusters" width="49%"> <img src="docs/screenshots/56-pine-script-v5-lab.png" alt="03 Terminal Brain → Backtest & Pine Script v5 Lab with a backtest run" width="49%">
+
+<img src="docs/screenshots/51-positions-risk-console.png" alt="04 → Positions & Bots: open positions and risk console" width="49%"> <img src="docs/screenshots/52-prop-challenges.png" alt="04 → Prop Challenges with the profit target, daily loss and drawdown meters" width="49%">
+
 ## 🖼 v18.2 tour
 
 <img src="docs/screenshots/43-portfolio-risk-console.png" alt="The Portfolio & Risk Console: PAPER | LIVE book switch, Lane 26 timing, four KPIs (Net Liquidation Value, Available Buying Power, Total Open $ Risk to Stop, Day Realized + Unrealized PnL), per-venue cash, VaR and sector cap line, open positions with Close 50 % / Close 100 % / Stop → BE / Chart, FLATTEN ALL, CSV / JSON export, Closed Trades & SHA-256 audit and the Stocks EVO / Crypto-DEX EVO lines with Rollback" width="100%">
@@ -750,6 +783,8 @@ node test/v170.test.js       # v17.0 unit suite
 node test/v171.test.js       # v17.1 unit suite (ledger, AMM/L2 impact, stale guard, Copilot routing)
 node test/v172.test.js       # v17.2 unit suite (Synapse maths, Monte Carlo fan, phase space, weights, wiring)
 node test/v173.test.js       # v17.3 unit suite (bubble physics, fractal dendrites, particles, matrix, v16.6 palette restore)
+node test/v183.test.js       # v18.3 / v18.3.2 suite (115: pulse, tfSeq, Pine v5, prop, nav history + ← Back restore, Space peek, Lane 18, 2-gate, SHA-256 chain + CSP, token auth)
+node tools/capture-v1832.js  # v18.3.2 browser flows (drill-down → ← Back exact restore, Alt+←/→, mouse 3/4, Space / middle-click peek) + screenshots 46–56 at 2×
 node test/v182.test.js       # v18.2 suite (70: Lanes 20–26 maths + live HTTP, guard / search / portfolio / EVO JS-Python parity, mesh, wiring, CSP)
 node test/v182_flows.js      # v18.2 browser flows alone (UI-speed crawl of every visible control, console, hotkeys, HUD worker; desktop + phone)
 node test/v181.test.js       # v18.1 instant hydration suite (normalizer, 1s/5s/15s synthesis, Lanes 9/10 resolve / prewarm / latency, JS-Python parity)

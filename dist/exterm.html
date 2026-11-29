@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-D1mgVw9gorQ35kSKs6OixdOlTSCL2lysdyu1JTLDAL4='; worker-src 'self' blob:; media-src 'none'; child-src 'none'; manifest-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-elem 'self' 'sha256-ZhjgK0QxL0wsYELPk3P4aQZX9hr7Qfu1+Yb8MIPEciE=' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eXqNTLfBQgwYRc6dw7NsULuTAiYqjq2UMrECnJtb4+o='; worker-src 'self' blob:; media-src 'none'; child-src 'none'; manifest-src 'self'; style-src 'self' https://fonts.googleapis.com; style-src-elem 'self' 'sha256-ufA9lJb2cANcWp6iu/562/Rkn6CJgAAtYmqmAnIUi04=' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#07080B">
@@ -2835,6 +2835,36 @@ body.x183 #top,body.x183 #top .x183-r,body.x183 #top .x183-l{white-space:nowrap}
 @media (max-width:1600px){body.x183 #x177Rail .x177-rt{font-size:12px!important;padding:7px 8px}}
 @media (max-width:1360px){body.x183 #top .x183-nl i{display:none}}
 
+/* ══ v18.3.2 navigation history pill + slide-over chart & quick-bracket peek ══ */
+.x183-back{height:28px;max-width:200px;padding:0 12px;border:1px solid rgba(245,200,75,.55);border-radius:14px;background:rgba(245,200,75,.10);color:#F5C84B;font:700 12px/1 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace!important;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;cursor:pointer;letter-spacing:.01em}
+.x183-back:hover{background:rgba(245,200,75,.18);border-color:#F5C84B}
+.x183-back:focus-visible{outline:2px solid #F5C84B;outline-offset:2px}
+.x183-back[hidden]{display:none!important}
+.x183-peek{position:fixed;top:var(--x183-h,48px);right:0;bottom:0;width:min(440px,100vw);z-index:9000;display:flex;flex-direction:column;gap:10px;padding:14px 16px;background:rgba(10,13,18,.97);border-left:1px solid rgba(245,200,75,.35);box-shadow:-18px 0 48px rgba(5,6,8,.65);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#E5E7EB;transform:translateX(100%);transition:transform .14s ease-out;box-sizing:border-box}
+.x183-peek.on{transform:none}
+.x183-peek[hidden]{display:none!important}
+.x183-pk-h{display:flex;align-items:baseline;gap:10px;min-width:0}
+.x183-pk-sym{font:700 16px/1.2 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;color:#F5C84B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.x183-pk-px{font:600 14px/1.2 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;color:#E5E7EB;flex:1 1 auto}
+.x183-pk-x{height:28px;width:28px;border:1px solid rgba(148,163,184,.25);border-radius:8px;background:transparent;color:#CBD5E1;cursor:pointer}
+.x183-pk-x:hover{border-color:#F5C84B;color:#F5C84B}
+.x183-pk-tfs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.x183-pk-tf{height:26px;padding:0 9px;border:1px solid rgba(148,163,184,.22);border-radius:7px;background:transparent;color:#CBD5E1;font:600 12px/1 ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;cursor:pointer}
+.x183-pk-tf.on{border-color:#F5C84B;color:#F5C84B;background:rgba(245,200,75,.08)}
+.x183-pk-src{margin-left:auto;font-size:11.5px;color:#94A3B8;white-space:nowrap}
+.x183-pk-cv{width:100%;height:clamp(200px,38vh,340px);border:1px solid rgba(148,163,184,.14);border-radius:10px;background:#050608;display:block}
+.x183-pk-lv{font-size:12px;color:#CBD5E1;font-variant-numeric:tabular-nums;line-height:1.5}
+.x183-pk-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.x183-pk-b{height:38px;border-radius:9px;border:1px solid rgba(148,163,184,.25);background:transparent;color:#E5E7EB;font:700 13px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer}
+.x183-pk-b[hidden]{display:none}
+.x183-pk-buy,.x183-pk-swap{border-color:rgba(245,200,75,.6);color:#F5C84B;background:rgba(245,200,75,.08)}
+.x183-pk-sell{border-color:rgba(239,68,68,.6);color:#EF4444;background:rgba(239,68,68,.08)}
+.x183-pk-bracket{grid-column:1/-1;border-color:#F5C84B;color:#050608;background:#F5C84B}
+.x183-pk-b:hover{filter:brightness(1.12)}
+.x183-pk-b:focus-visible,.x183-pk-tf:focus-visible,.x183-pk-x:focus-visible{outline:2px solid #F5C84B;outline-offset:2px}
+.x183-pk-nt{font-size:11.5px;color:#94A3B8;line-height:1.45}
+@media (prefers-reduced-motion:reduce){.x183-peek{transition:none}}
+@media (max-width:1360px){.x183-back{max-width:140px}}
 </style>
 </head>
 <body class="mode-crypto">
@@ -34063,6 +34093,92 @@ const V183 = (() => {
   V.gaps = (lastT, nowT, tfSec) => { const s = tfSec || 60, a = Math.floor(lastT / s) * s, b = Math.floor(nowT / s) * s, out = []; for (let t = a + s; t < b && out.length < 5000; t += s) out.push(t); return out; };
   /* replay a shadow bracket over bars (t, o, h, l, c) seen while the socket was down: the stop wins a bar that touches both */
   V.replay = (br, bars) => { const long = br.side !== 'short'; for (const b of bars || []) { const t = b[0], h = b[2], l = b[3]; const hitS = br.stop > 0 && (long ? l <= br.stop : h >= br.stop), hitT = br.tp1 > 0 && (long ? h >= br.tp1 : l <= br.tp1); if (hitS) return { state: 'stopped', t, px: br.stop }; if (hitT) return { state: 'tp1', t, px: br.tp1 }; } return { state: 'open' }; };
+  /* ══ 9. v18.3.2 navigation history stack + contextual return pill + slide-over chart peek ══
+     · navSnap     one normalised, sanitised UI snapshot (tab, sub-mode, filter, view, timeframes, density, Safe Only, zoom / pan, symbol, scroll)
+     · navHistory  monotonic back / forward stacks (max 30 each): a new capture clears forward, identical captures collapse (first one wins)
+     · navLabel    the Bullion Gold pill text ("← Bubbles · 1m", "← Alpha Recs", "← Co-Pilot · BTC 1h")
+     · navAction   Alt+← / Alt+→ and hardware mouse buttons 3 / 4 (Back / Forward) → 'back' | 'forward'
+     · peekKey     Space toggles the slide-over (never while typing), Esc closes it (Shift+Esc stays FLATTEN ALL)
+     · peekOrder   BUY / SELL / SWAP / 1.5× ATR bracket order objects, sized from a $ risk budget, ready for the Lane 18 firewall
+     · peekBars    vault rows → ascending, de-duplicated, OHLC-consistent bars · peekGeom → candle rectangles (bodies ≥ 1 px) */
+  V.PATCH = '18.3.2'; V.NAV_MAX = 30;
+  V.NAV_FIELDS = ['tabId', 'subMode', 'assetFilter', 'viewMode', 'timeframe', 'density', 'safeOnly', 'bubbleZoom', 'bubblePanX', 'bubblePanY', 'symbol', 'scrollTop'];
+  V.NAV_TABS = { alpha: 'Alpha Recs', botradar: 'Bot Radar', brain: 'Terminal Brain', fleet: 'Live Bot', markets: 'Co-Pilot', port: 'Portfolio', journal: 'Journal' };
+  V.NAV_SUBS = { botradar: { pulse: 'Bubbles', radar: 'Sweep Radar' }, brain: { lab: 'Pine Lab', reactor: 'Reactor' }, fleet: { pos: 'Positions', prop: 'Prop Challenges' } };
+  const navTxt = (s, n) => String(s == null ? '' : s).replace(/[<>"'`&\\\u0000-\u001f\u007f]/g, '').trim().slice(0, n || 64);
+  const navNum = (v, d, lo, hi) => { const n = +v; return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+  V.navSnap = (o) => {
+    const x = o || {};
+    return { tabId: navTxt(x.tabId, 24) || 'markets', subMode: navTxt(x.subMode, 24), assetFilter: navTxt(x.assetFilter, 16) || 'all', viewMode: navTxt(x.viewMode, 16), timeframe: navTxt(x.timeframe, 8), chartTf: navTxt(x.chartTf, 8), density: navTxt(x.density, 2) || '1', safeOnly: x.safeOnly !== false, bubbleZoom: V.clampZoom(navNum(x.bubbleZoom, 1, 0.65, 2)), bubblePanX: Math.round(navNum(x.bubblePanX, 0, -4000, 4000)), bubblePanY: Math.round(navNum(x.bubblePanY, 0, -4000, 4000)), symbol: navTxt(x.symbol, 120), scrollTop: Math.round(navNum(x.scrollTop, 0, 0, 1e7)) };
+  };
+  /* identity without the scroll offset: two captures of the same view collapse into one history entry */
+  V.navKey = (s) => { const x = V.navSnap(s); return [x.tabId, x.subMode, x.assetFilter, x.viewMode, x.timeframe, x.chartTf, x.density, x.safeOnly ? 1 : 0, x.bubbleZoom.toFixed(2), x.bubblePanX, x.bubblePanY, x.symbol].join('|'); };
+  V.navSame = (a, b) => !!a && !!b && V.navKey(a) === V.navKey(b);
+  V.navHistory = (max) => {
+    const cap = Math.max(1, +max || V.NAV_MAX), H = { back: [], fwd: [], seq: 0, pushes: 0 };
+    const stamp = (s) => { const x = V.navSnap(s); x.seq = ++H.seq; return x; };
+    const trim = (a) => { if (a.length > cap) a.splice(0, a.length - cap); };
+    H.push = (s) => { const x = V.navSnap(s), top = H.back[H.back.length - 1]; if (top && V.navSame(top, x)) return null; const e = stamp(x); H.back.push(e); trim(H.back); H.fwd.length = 0; H.pushes++; return e; };
+    /* step back / forward from the current view: the current view goes on the opposite stack; entries equal to it are skipped */
+    H.step = (dir, cur) => {
+      const from = dir === 'forward' ? H.fwd : H.back, to = dir === 'forward' ? H.back : H.fwd;
+      while (from.length && cur && V.navSame(from[from.length - 1], cur)) from.pop();
+      if (!from.length) return null; const e = from.pop(); if (cur) { to.push(stamp(cur)); trim(to); } return e;
+    };
+    H.canBack = () => H.back.length > 0; H.canForward = () => H.fwd.length > 0; H.size = () => H.back.length + H.fwd.length;
+    H.peek = () => H.back[H.back.length - 1] || null;
+    return H;
+  };
+  V.navLabel = (s) => {
+    const x = V.navSnap(s), subs = V.NAV_SUBS[x.tabId], base = (subs && subs[x.subMode]) || V.NAV_TABS[x.tabId] || x.tabId;
+    let tail = '';
+    if (x.tabId === 'botradar' && x.subMode === 'pulse' && x.timeframe) tail = x.timeframe;
+    else if (x.tabId === 'markets' && x.symbol) tail = (x.symbol.startsWith('oc:') ? V.short(x.symbol.split(':')[2] || '', 4, 3) : x.symbol.replace(/-USD.*$/, '')) + (x.chartTf ? ' ' + x.chartTf : '');
+    else if (x.tabId === 'alpha' && x.assetFilter && x.assetFilter !== 'all') tail = x.assetFilter === 'onchain' || x.assetFilter === 'dex' ? 'On-Chain DEX' : x.assetFilter[0].toUpperCase() + x.assetFilter.slice(1);
+    return navTxt('← ' + base + (tail ? ' · ' + tail : ''), 40);
+  };
+  V.navAction = (e) => {
+    if (!e) return null;
+    if (e.type === 'mouseup' || e.type === 'auxclick' || e.type === 'mousedown') return e.button === 3 ? 'back' : e.button === 4 ? 'forward' : null;
+    if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) return e.key === 'ArrowLeft' ? 'back' : e.key === 'ArrowRight' ? 'forward' : null;
+    return null;
+  };
+  V.peekKey = (e, typing, open, hasTarget) => {
+    if (!e || typing || e.ctrlKey || e.metaKey || e.altKey) return null;
+    if (e.key === 'Escape') return open && !e.shiftKey ? 'close' : null;
+    if ((e.key === ' ' || e.code === 'Space') && !e.shiftKey) return open ? 'close' : hasTarget ? 'open' : null;
+    return null;
+  };
+  V.PEEK_TFS = ['1m', '5m', '15m', '1h', '4h'];
+  V.PEEK_ACTS = [['buy', 'BUY'], ['sell', 'SELL'], ['swap', 'SWAP'], ['bracket', '1.5× ATR Bracket']];
+  /* sizing: usd so that a 1.5× ATR stop risks riskUsd, clamped to $10…$1,000; SWAP is On-Chain DEX only (DEX slippage 0.5 %) */
+  V.peekOrder = (kind, sym, mk, atr, opt) => {
+    const o = opt || {}, s = String(sym || ''), px = +mk, a = Math.max(+atr > 0 ? +atr : px * 0.01, px * 0.0025), oc = s.startsWith('oc:'); // ATR floor 0.25 % of price: a quiet tape never yields a cents-wide stop
+    if (!(px > 0)) return { err: 'no price yet' };
+    if (!['buy', 'sell', 'swap', 'bracket'].includes(kind)) return { err: 'unknown action' };
+    if (kind === 'swap' && !oc) return { err: 'SWAP is for On-Chain DEX tokens: use BUY / SELL' };
+    const side = kind === 'sell' ? 'sell' : 'buy', risk = 1.5 * a, stop = side === 'buy' ? px - risk : px + risk, tp1 = side === 'buy' ? px + 2 * risk : px - 2 * risk;
+    const usd = Math.max(10, Math.min(1000, (+o.riskUsd || 100) / Math.max(1e-9, risk / px)));
+    return { sym: s, side, kind, type: kind === 'bracket' ? 'BRACKET' : kind === 'swap' ? 'SWAP' : 'MARKET', usd, riskUsd: (usd / px) * risk, entry: px, stop, tp1, slipPct: oc ? 0.5 : 0.1, mode: o.mode === 'LIVE' ? 'LIVE' : 'PAPER' };
+  };
+  V.peekBars = (rows, n) => {
+    const by = new Map();
+    for (const r of rows || []) {
+      const b = Array.isArray(r) ? { t: +r[0], o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] || 0 } : { t: +r.t, o: +r.o, h: +r.h, l: +r.l, c: +r.c, v: +r.v || 0 };
+      if (![b.t, b.o, b.h, b.l, b.c].every(Number.isFinite) || !(b.c > 0) || !(b.o > 0)) continue;
+      if (b.h < b.l) { const t = b.h; b.h = b.l; b.l = t; } b.h = Math.max(b.h, b.o, b.c); b.l = Math.min(b.l, b.o, b.c); by.set(b.t, b);
+    }
+    return [...by.values()].sort((p, q) => p.t - q.t).slice(-(n || 120));
+  };
+  /* vault bars synthesised offline can sit on another price scale: re-anchor them to the live mark (same rule as the v18.3.1 loader) */
+  V.peekScale = (bars, mark) => { const bs = bars || [], m = +mark, last = bs.length ? bs[bs.length - 1].c : 0; if (!(m > 0) || !(last > 0) || Math.abs(last / m - 1) <= 0.2) return bs; const k = m / last; return bs.map((b) => Object.assign({}, b, { o: b.o * k, h: b.h * k, l: b.l * k, c: b.c * k })); };
+  V.peekGeom = (bars, W, H, pad) => {
+    const p = pad == null ? 6 : pad, bs = bars || []; if (!bs.length || !(W > 0) || !(H > 0)) return { candles: [], lo: 0, hi: 0 };
+    let lo = Infinity, hi = -Infinity; for (const b of bs) { if (b.l < lo) lo = b.l; if (b.h > hi) hi = b.h; }
+    if (hi <= lo) { hi = lo * 1.001 + 1e-9; lo = lo * 0.999; }
+    const sx = (W - 2 * p) / bs.length, y = (v) => p + (H - 2 * p) * (1 - (v - lo) / (hi - lo)), w = Math.max(1, sx * 0.7);
+    return { lo, hi, candles: bs.map((b, i) => { const yo = y(b.o), yc = y(b.c), top = Math.min(yo, yc), h = Math.max(1, Math.abs(yc - yo)); return { x: p + i * sx + (sx - w) / 2, w, top, h, yH: y(b.h), yL: y(b.l), up: b.c >= b.o }; }) };
+  };
   return V;
 })();
 if (typeof module !== 'undefined') module.exports = V183;
@@ -34085,7 +34201,11 @@ if (typeof module !== 'undefined') module.exports = V183;
    · ledger     Portfolio: 5-column closed-trades table with copy pills, ✓ SHA-256 · CSV · JSON · Full Journal in the header,
                 Stocks EVO / Crypto-DEX EVO as a 2-column hairline grid
    · gates      LIVE TRADING needs Gate 1 (Grok bridge heartbeat or a connected live signer) and Gate 2 (AES-256 vault + Lane 18
-                firewall + accepted non-advisory disclaimer + PIN); TERMS_OF_USE.md lives in Ctrl+K and the LIVE modal */
+                firewall + accepted non-advisory disclaimer + PIN); TERMS_OF_USE.md lives in Ctrl+K and the LIVE modal
+   · nav        v18.3.2: 30-deep back / forward history of full view snapshots (Alt+← / Alt+→ / mouse Back & Forward), restored on
+                frame 0; drill-downs (bubble → chart, Open Chart, Open Full Positions) light a Bullion Gold "← origin" pill in the header
+   · peek       v18.3.2: Space / middle-click on a bubble, tile, row or Alpha rec opens a right-hand slide-over chart + BUY / SELL / SWAP /
+                1.5× ATR bracket drawer (Lane 18 firewall first, PAPER | LIVE honoured); Esc or Space closes it, the tab never changes */
 const V183UI = (() => {
   const U = { mounted: false, ver: '18.3', gate: V183.gate(), tf: { discovery: '1h', tape: '60s', wallets: '24h', radar: '1h' }, tfLog: [], pulse: {}, gates: null, gatesAt: 0, idleAt: Date.now(), reactor: { frames: 0, drawn: 0, fps: 0, cost: [], hover: null, beams: [], shocks: [] }, strat: { scalp: true, sniper: true, alpha: true }, autoScan: true, zoomResets: 0, keys: { chart: 0, bracket: 0 }, swGone: 0, acts: 0 };
   const $1 = (s, r) => (r || document).querySelector(s), $$1 = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -34143,7 +34263,7 @@ const V183UI = (() => {
       let nl = equity(); try { if (live && typeof V182UI !== 'undefined' && V182UI.Pf && V182UI.Pf.data) nl = V182UI.Pf.data.books.LIVE.nlv; } catch (e) { /* console not computed */ }
       const n = $1('#x183Nl'); if (n) { set(n.firstChild, live ? 'LIVE NET LIQ' : 'PAPER NET LIQ'); set(n.lastChild, nl ? money(nl) : '–'); }
       const ms = $1('#x183Mesh'), M = typeof V182UI !== 'undefined' ? V182UI.mesh : null; if (ms) { const ok = !!(M && M.ok); ms.classList.toggle('ok', ok); ms.classList.toggle('bad', !!M && !ok); const t = typeof V182UI !== 'undefined' && V182UI.Mesh ? V182UI.Mesh.text() : '26-lane mesh'; if (ms.title !== t) { ms.title = t; ms.setAttribute('aria-label', t); } }
-      Labels.paint();
+      Labels.paint(); Nav.paint();
     },
   };
 
@@ -34154,6 +34274,7 @@ const V183UI = (() => {
       try {
         const A = typeof V182UI !== 'undefined' ? V182UI.act : null;
         if (k === 'sym') { if (typeof V182UI !== 'undefined') V182UI.fast.go('copilot'); }
+        else if (k === 'back') Nav.back();
         else if (k === 'palette') { const p = $1('#btnPalette'); if (p) p.click(); }
         else if (k === 'refresh') { if (A) A.run('refresh'); }
         else if (k === 'mesh') { if (A) A.run('mesh'); }
@@ -34445,11 +34566,192 @@ const V183UI = (() => {
     },
   };
 
+  /* ══ 8b. v18.3.2 navigation history (Alt+← / Alt+→ / mouse Back & Forward) + the Bullion Gold "← Back to origin" pill ══
+     Every tab switch, sub-mode switch and drill-down captures the full view first (V183.navSnap); stepping restores it on frame 0:
+     sub-states are written before the tab is shown (so its first paint is already right), then the tab, then the scroll offset. */
+  const PU = () => (typeof V183PUI !== 'undefined' && V183PUI.mounted ? V183PUI : null);
+  const Nav = U.nav = {
+    H: V183.navHistory(V183.NAV_MAX), origin: null, restoring: false, steps: 0, restores: [], drills: 0,
+    scroller(t) {
+      const sec = $1('#tab-' + (t || tab())), ok = (e) => e && e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY);
+      if (ok(sec)) return sec; const m = $1('main'); if (ok(m)) return m; return document.scrollingElement || document.documentElement;
+    },
+    snap() {
+      const t = tab(), P = PU(), s = { tabId: t, symbol: sel(), chartTf: typeof ST !== 'undefined' ? ST.tf : '', scrollTop: (() => { try { return this.scroller(t).scrollTop; } catch (e) { return 0; } })() };
+      if (P) Object.assign(s, { timeframe: P.tfs.get('pulse'), density: P.tfs.get('density'), assetFilter: P.pulse.cls, viewMode: P.pulse.view, safeOnly: P.pulse.safe, bubbleZoom: P.pulse.zoom, bubblePanX: P.pulse.panX || 0, bubblePanY: P.pulse.panY || 0 });
+      if (t === 'botradar') s.subMode = P ? P.pulse.mode : 'radar'; else if (t === 'brain') s.subMode = P ? P.brain : 'reactor'; else if (t === 'fleet') s.subMode = P ? P.fleet : 'pos';
+      if (t === 'alpha' && typeof V180UI !== 'undefined') s.assetFilter = V180UI.filter || 'all';
+      return V183.navSnap(s);
+    },
+    capture(s) { if (this.restoring) return null; return this.H.push(s || this.snap()); },
+    user() { const ev = typeof window !== 'undefined' ? window.event : null; return !!ev && /^(click|keydown|keyup|pointerup|mouseup|auxclick|touchend|submit)$/.test(ev.type); },
+    /* the one place a snapshot becomes the screen again */
+    apply(s) {
+      const x = V183.navSnap(s), P = PU(), t0 = performance.now(); this.restoring = true;
+      try {
+        if (P && x.tabId === 'botradar') {
+          Object.assign(P.pulse, { cls: x.assetFilter, safe: x.safeOnly, zoom: x.bubbleZoom, panX: x.bubblePanX, panY: x.bubblePanY }); if (x.viewMode) P.pulse.view = x.viewMode;
+          if (x.timeframe && P.tfs.get('pulse') !== x.timeframe) P.tfs.set('pulse', x.timeframe); if (x.density && P.tfs.get('density') !== x.density) P.tfs.set('density', x.density);
+          for (const [k, v] of [['x183pc', P.pulse.cls], ['x183pv', P.pulse.view]]) for (const b of $$1('#x183pPulse [data-' + k + ']')) { const on = b.dataset[k] === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+          if (P.pulseM && P.pulseM.setMode) P.pulseM.setMode(x.subMode || 'radar', true);
+        }
+        if (P && x.tabId === 'brain' && P.labM && P.labM.setMode && x.subMode && P.brain !== x.subMode) P.labM.setMode(x.subMode);
+        if (P && x.tabId === 'fleet' && P.consoleM && P.consoleM.setMode && x.subMode && P.fleet !== x.subMode) P.consoleM.setMode(x.subMode);
+        if (x.tabId === 'alpha' && typeof V180UI !== 'undefined' && x.assetFilter) V180UI.filter = x.assetFilter;
+        if (x.symbol && sel() !== x.symbol && typeof selectSym === 'function') { try { selectSym(x.symbol, true); } catch (e) { /* symbol gone */ } }
+        if (x.chartTf && typeof ST !== 'undefined' && ST.tf !== x.chartTf) { ST.tf = x.chartTf; try { ensureSym(ST.sel); chartRefresh(true); } catch (e) { /* chart not built */ } for (const b of $$1('#tfBtns button')) b.classList.toggle('on', (b.dataset.v || b.dataset.tf) === x.chartTf); if (P) P.tfs.set('copilot', x.chartTf); }
+        /* tab: commit the section + rail highlight now, render synchronously (the v18.2 click deferral is bypassed) */
+        if (x.tabId !== tab() && document.getElementById('tab-' + x.tabId)) {
+          const F = typeof V182UI !== 'undefined' ? V182UI.fast : null; if (F) F.inLater = true;
+          try { showTab(x.tabId); } finally { if (F) F.inLater = false; }
+          const rk = typeof V177 !== 'undefined' && V177.railOf ? V177.railOf(x.tabId) : x.tabId; document.body.dataset.x177 = rk;
+          for (const b of $$1('#x177Rail [data-x177t]')) { const on = b.dataset.x177t === rk; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
+        }
+        if (P && x.tabId === 'botradar' && P.pulseM) P.pulseM.paint();
+        if (x.tabId === 'alpha' && typeof V180UI !== 'undefined' && V180UI.Alpha) V180UI.Alpha.paint();
+        const sc = () => { try { this.scroller(x.tabId).scrollTop = x.scrollTop; } catch (e) { /* detached */ } }; sc(); requestAnimationFrame(sc); setTimeout(sc, 120);
+      } finally { this.restoring = false; }
+      this.restores.push({ to: V183.navKey(x), ms: performance.now() - t0 }); if (this.restores.length > 60) this.restores.shift();
+      if (this.origin && V183.navSame(this.origin, x)) this.origin = null; this.paint(); return x;
+    },
+    step(dir) { const e = this.H.step(dir, this.snap()); if (!e) { T(dir === 'back' ? 'Nothing to go back to yet' : 'Nothing forward', 'acc'); return null; } this.steps++; return this.apply(e); },
+    /* drill-down: remember where the user came from; the pill snaps straight back to it */
+    drill(from) { this.capture(from); this.origin = from; this.drills++; this.paint(); },
+    back() { const o = this.origin; if (!o) return null; this.capture(); return this.apply(o); },
+    paint() {
+      const b = $1('#x183Back'); if (!b) return; const o = this.origin, show = !!o && !(o.tabId === tab() && V183.navSame(o, this.snap()));
+      if (b.hidden === show) b.hidden = !show; if (show) { const l = V183.navLabel(o); set(b, l); const t = 'Back to ' + l.slice(2) + ' (exact view, filters, timeframe, zoom and scroll) · Alt+← steps through history'; if (b.title !== t) { b.title = t; b.setAttribute('aria-label', t); } }
+    },
+    mount() {
+      const sy = $1('#x183Sym'); if (!sy || $1('#x183Back')) return; const b = btn('x183-back mono', '', 'Back to where you drilled down from'); b.id = 'x183Back'; b.dataset.x183 = 'back'; b.hidden = true; sy.after(b);
+    },
+    /* wrap the switch points once (idempotent; flags copied so older wrappers never re-wrap) */
+    wire() {
+      if (typeof showTab === 'function' && !showTab._x1832) { const o = showTab; const w = function (name) { if (!Nav.restoring && name && name !== tab() && name !== 'crypto' && name !== 'stocks') Nav.capture(); return o.apply(this, arguments); }; Object.assign(w, o); w._x1832 = true; showTab = w; } // eslint-disable-line no-func-assign
+      const F = typeof V182UI !== 'undefined' ? V182UI.fast : null; if (F && !F._x1832) { F._x1832 = true; const g = F.go; F.go = function (k) { const t = typeof V177 !== 'undefined' && V177.ENTRY[k]; if (t && t !== tab()) Nav.capture(); return g.apply(this, arguments); }; }
+      const P = PU(); if (P && !P._x1832) {
+        P._x1832 = true; P.pulse.panX = P.pulse.panX || 0; P.pulse.panY = P.pulse.panY || 0;
+        for (const [m, cur] of [[P.pulseM, () => P.pulse.mode], [P.labM, () => P.brain], [P.consoleM, () => P.fleet]]) { if (!m || !m.setMode) continue; const o = m.setMode; m.setMode = function (k, quiet) { if (!quiet && !Nav.restoring && Nav.user() && k !== cur()) Nav.capture(); return o.apply(this, arguments); }; }
+        const kr = P.keysM.run; P.keysM.run = function (k, sym) { const from = k === 'chart' && (sym || P.pulse.hover) ? Nav.snap() : null; const r = kr.apply(this, arguments); if (r && from) Nav.drill(from); return r; };
+        const co = P.consoleM.open; P.consoleM.open = function () { const from = Nav.snap(), r = co.apply(this, arguments); if (from.tabId !== 'fleet') Nav.drill(from); return r; };
+        /* bubble camera pan: drag the canvas (≥ 4 px), Reset View (0) re-centres zoom and pan */
+        const pos = P.pulseM.pos; P.pulseM.pos = function () { const r = pos.apply(this, arguments), dx = P.pulse.panX || 0, dy = P.pulse.panY || 0; if (dx || dy) for (const b of r) { b.x += dx; b.y += dy; } return r; };
+        const rs = P.pulseM.reset; P.pulseM.reset = function () { P.pulse.panX = 0; P.pulse.panY = 0; return rs.apply(this, arguments); };
+      }
+      const A = typeof V180UI !== 'undefined' ? V180UI.act : null; if (A && !A._x1832) { A._x1832 = true; const c0 = A.chart; A.chart = function (r) { const from = Nav.snap(), out = c0.apply(this, arguments); if (from.tabId !== 'markets') Nav.drill(from); return out; }; }
+      const st = $1('#x183pStage'); if (st && !st._x1832) {
+        st._x1832 = true; let d = null;
+        st.addEventListener('pointerdown', (e) => { if (e.button !== 0 || !e.target.closest('#x183pCv')) return; const P2 = PU(); if (!P2) return; d = { x: e.clientX, y: e.clientY, px: P2.pulse.panX || 0, py: P2.pulse.panY || 0, moved: false }; });
+        st.addEventListener('pointermove', (e) => { const P2 = PU(); if (!d || !P2 || !(e.buttons & 1)) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (!d.moved && Math.hypot(dx, dy) < 4) return; d.moved = true; P2.pulse.panX = Math.max(-4000, Math.min(4000, d.px + dx)); P2.pulse.panY = Math.max(-4000, Math.min(4000, d.py + dy)); P2.pulseM.draw(); });
+        window.addEventListener('pointerup', () => { if (d && d.moved) { st._x1832drag = Date.now(); } d = null; });
+        st.addEventListener('click', (e) => { if (st._x1832drag && Date.now() - st._x1832drag < 250) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+      }
+    },
+    key(e) { const a = V183.navAction(e); if (!a || typing(e.target)) return false; e.preventDefault(); e.stopImmediatePropagation(); this.step(a); return true; },
+  };
+
+  /* ══ 8c. Space / middle-click slide-over chart + quick-bracket peek (zero tab switch) ══
+     Over 02 Market Bubbles & Surge Pulse and 01 24/7 Alpha Recs: vault candles (SQLite WAL on the launcher) + BUY / SELL / SWAP /
+     1.5× ATR bracket. Every order goes through the Lane 18 firewall first (V183PUI.risk.check) and honours PAPER | LIVE. */
+  const Peek = U.peek = {
+    open: false, sym: null, tf: '1m', bars: [], ms: null, serverMs: null, opens: 0, orders: 0, blocked: 0, seq: 0,
+    target() {
+      const t = tab(), P = PU();
+      if (t === 'botradar' && P && P.pulse.mode === 'pulse') return P.pulse.hover || null;
+      if (t === 'alpha' && typeof V180UI !== 'undefined' && Grid.active) { const r = V180UI.rows.get(Grid.active); return r ? r.sym : null; }
+      return null;
+    },
+    symOf(node) {
+      if (!node || !node.closest) return null; const P = PU();
+      if (node.closest('#x183pCv')) return P ? P.pulse.hover : null;
+      const s = node.closest('#x183pStage [data-sym], #x183pPulse [data-sym]'); if (s) return s.dataset.sym;
+      const a = node.closest('#x180Feed .x183-ar, #x180Feed [data-k]'); if (a && typeof V180UI !== 'undefined') { const r = V180UI.rows.get(a.dataset.k); return r ? r.sym : null; }
+      return null;
+    },
+    mount() {
+      if ($1('#x183Peek')) return;
+      const d = el('aside', 'x183-peek mono'); d.id = 'x183Peek'; d.hidden = true; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'false'); d.setAttribute('aria-label', 'Slide-over chart and quick bracket');
+      const hd = el('div', 'x183-pk-h'); const sy = el('b', 'x183-pk-sym'); sy.id = 'x183PkSym'; const px = el('span', 'x183-pk-px'); px.id = 'x183PkPx'; const x = btn('x183-pk-x', '✕', 'Close (Esc or Space)'); x.dataset.x183pk = 'close'; hd.append(sy, px, x);
+      const tfs = el('div', 'x183-pk-tfs'); tfs.setAttribute('role', 'radiogroup'); tfs.setAttribute('aria-label', 'Peek timeframe'); for (const v of V183.PEEK_TFS) { const b = btn('x183-pk-tf', v, 'Timeframe ' + v); b.dataset.x183pktf = v; b.setAttribute('role', 'radio'); tfs.appendChild(b); }
+      const src = el('span', 'x183-pk-src'); src.id = 'x183PkSrc'; tfs.appendChild(src);
+      const cv = el('canvas', 'x183-pk-cv'); cv.id = 'x183PkCv'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'Peek candles');
+      const lv = el('div', 'x183-pk-lv'); lv.id = 'x183PkLv';
+      const ac = el('div', 'x183-pk-acts'); for (const [k, l] of V183.PEEK_ACTS) { const b = btn('x183-pk-b x183-pk-' + k, l, l + ' (Lane 18 firewall first)'); b.dataset.x183pk = k; ac.appendChild(b); }
+      const nt = el('div', 'x183-pk-nt'); nt.id = 'x183PkNt';
+      d.append(hd, tfs, cv, lv, ac, nt); document.body.appendChild(d);
+      d.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x183pktf) { this.tf = b.dataset.x183pktf; this.load(); } else if (b.dataset.x183pk === 'close') this.close(); else if (b.dataset.x183pk) this.exec(b.dataset.x183pk); });
+    },
+    show(sym) {
+      if (!sym) return false; this.mount(); const d = $1('#x183Peek'); this.sym = sym; this.open = true; this.opens++; d.hidden = false; requestAnimationFrame(() => d.classList.add('on'));
+      document.body.classList.add('x183-peeking'); set($1('#x183PkSym'), this.name(sym)); const sw = $1('#x183Peek .x183-pk-swap'); if (sw) sw.hidden = !String(sym).startsWith('oc:');
+      const P = PU(), w = P && P.warmM ? P.warmM.bars(sym) : []; this.bars = this.tf === '1m' && w.length ? V183.peekScale(V183.peekBars(w), this.mark()) : []; this.draw(); this.load(); return true;
+    },
+    close() { const d = $1('#x183Peek'); if (!d || !this.open) return false; this.open = false; d.classList.remove('on'); d.hidden = true; document.body.classList.remove('x183-peeking'); return true; },
+    name(s) { try { return s.startsWith('oc:') && typeof OC !== 'undefined' && OC.meta[s] ? OC.meta[s].s : typeof baseOf === 'function' ? baseOf(s) : s; } catch (e) { return s; } },
+    async load() {
+      const sym = this.sym, tf = this.tf, n = ++this.seq, t0 = performance.now(); for (const b of $$1('#x183Peek [data-x183pktf]')) { const on = b.dataset.x183pktf === tf; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }
+      let rows = null; try { const j = await api('/api/v1/candles?sym=' + encodeURIComponent(sym) + '&tf=' + tf + '&n=120', null, 2500); rows = (j.out || {}).rows || []; this.serverMs = (j.out || {}).ms; } catch (e) { rows = null; }
+      if (n !== this.seq || !this.open) return; this.ms = performance.now() - t0;
+      if (!rows || !rows.length) { try { rows = (getStore(sym, tf).candles || []).slice(-120); this.serverMs = null; } catch (e) { rows = []; } }
+      this.bars = V183.peekScale(V183.peekBars(rows), this.mark()); this.draw();
+    },
+    draw() {
+      const cv = $1('#x183PkCv'); if (!cv || !this.open) return; const d = DPR(), W = cv.clientWidth || 400, H = cv.clientHeight || 220;
+      if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+      const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#050608'; g.fillRect(0, 0, W, H);
+      const G = V183.peekGeom(this.bars, W, H, 8);
+      for (const c of G.candles) { const col = c.up ? V183.GOLD : V183.RED; g.strokeStyle = col; g.lineWidth = 1.25; g.beginPath(); g.moveTo(c.x + c.w / 2, c.yH); g.lineTo(c.x + c.w / 2, c.yL); g.stroke(); g.fillStyle = col; g.fillRect(c.x, c.top, c.w, c.h); }
+      if (G.candles.length) { g.fillStyle = '#94A3B8'; g.font = '11px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'right'; g.fillText(this.fmt(G.hi), W - 6, 18); g.fillText(this.fmt(G.lo), W - 6, H - 8); g.textAlign = 'left'; }
+      if (!G.candles.length) { g.fillStyle = '#94A3B8'; g.font = '12px ui-monospace, Menlo, Consolas, monospace'; g.fillText('Loading vault candles…', 12, 22); }
+      const last = this.bars.length ? this.bars[this.bars.length - 1].c : 0, mk = this.mark() || last; set($1('#x183PkPx'), mk ? (typeof V182 !== 'undefined' ? V182.px(mk, String(this.sym).startsWith('oc:') ? 'onchain' : '') : String(mk)) : '–');
+      set($1('#x183PkSrc'), this.bars.length + ' bars · ' + (this.serverMs != null ? 'vault ' + (+this.serverMs).toFixed(2) + ' ms' : this.ms != null ? 'page store' : 'warming') + ' · ' + mode());
+      const o = mk ? V183.peekOrder('bracket', this.sym, mk, this.atr(), { riskUsd: this.risk(), mode: mode() }) : null;
+      set($1('#x183PkLv'), o && !o.err ? 'Entry ' + this.fmt(o.entry) + ' · Stop ' + this.fmt(o.stop) + ' · TP1 ' + this.fmt(o.tp1) + ' · size $' + o.usd.toFixed(0) + ' · risk $' + o.riskUsd.toFixed(2) : 'no price yet');
+      set($1('#x183PkNt'), 'Lane 18 firewall guards every order · ' + (mode() === 'LIVE' ? 'LIVE: your bot via Lane 19' : 'PAPER: simulated fills') + ' · Esc / Space closes');
+    },
+    fmt(v) { return typeof V182 !== 'undefined' ? V182.px(v, String(this.sym).startsWith('oc:') ? 'onchain' : '') : (+v).toPrecision(6); },
+    mark() { try { return typeof px === 'function' ? +px(this.sym) || 0 : 0; } catch (e) { return 0; } },
+    atr() { try { return typeof V183P !== 'undefined' && this.bars.length > 2 ? V183P.atr(this.bars) : 0; } catch (e) { return 0; } },
+    risk() { const P = PU(); return (P && P.bot && P.bot.riskUsd) || 100; },
+    /* Lane 18 with the order's own mode: a LIVE-tagged order needs LIVE armed through both gates AND a live Gate 1 right now,
+       whatever the page mode says (defence in depth: an order object can never smuggle LIVE past a PAPER page) */
+    guard(o) { const P = PU(); if (!P) return { ok: false, why: ['v18.3 console not mounted'] }; let g1 = false; try { g1 = V183.gate1(Live.state()).ok; } catch (e) { g1 = false; } return P.risk.check(o, { feedAt: Date.now(), gates: { ok: o.mode !== 'LIVE' || (mode() === 'LIVE' && g1) } }); },
+    /* BUY / SELL / SWAP / bracket: build → Lane 18 → PAPER account or LIVE bot (Lane 19) → SHA-256 audit chain */
+    exec(kind) {
+      const P = PU(), sym = this.sym; if (!P || !sym) { T('Quick orders need the v18.3 console', 'amb'); return null; }
+      const last = this.bars.length ? this.bars[this.bars.length - 1].c : 0, mk = this.mark() || last, o = V183.peekOrder(kind, sym, mk, this.atr(), { riskUsd: this.risk(), mode: mode() });
+      if (o.err) { T(o.err + ' (' + this.name(sym) + ')', 'amb'); return { err: o.err }; }
+      const fw = this.guard(o); if (!fw.ok) { this.blocked++; T('Lane 18 blocked ' + this.name(sym) + ': ' + fw.why.join(' · '), 'amb'); return { blocked: fw.why }; }
+      if (o.mode === 'LIVE') {
+        const id = 'peek-' + Date.now().toString(36); api('/api/lane19/order', { id, sym, side: o.side, usd: Math.round(o.usd), type: o.type, mode: 'LIVE', stop: o.stop, tp1: o.tp1, verdict: 'fw-ok' }).catch(() => {});
+        if (o.type === 'BRACKET') api('/api/v1/brackets', { op: 'add', id, sym, side: o.side === 'buy' ? 'long' : 'short', stop: o.stop, tp1: o.tp1, qty: o.usd / mk }).catch(() => {});
+      } else {
+        try {
+          if (o.side === 'sell') { const p = typeof ACC !== 'undefined' && ACC.pos ? ACC.pos[sym] : null; if (!p || !(p.qty > 0)) { T('No paper long in ' + this.name(sym) + ' to sell: BUY or the 1.5× ATR bracket first', 'amb'); return { err: 'no position' }; } const t = ACC.sell(sym, mk, p.qty, Date.now(), { reason: 'Peek SELL', src: 'peek' }); if (t && typeof tradeToast === 'function') tradeToast(t, 'Paper account'); }
+          else { const t = ACC.buy(sym, mk, o.usd, Date.now(), o.type === 'MARKET' && kind !== 'swap' ? { reason: 'Peek BUY', src: 'peek' } : { slPx: o.stop, tpPx: o.tp1, reason: 'Peek ' + (kind === 'swap' ? 'SWAP' : '1.5× ATR bracket'), src: 'peek' }); if (t && typeof tradeToast === 'function') tradeToast(t, 'Paper account'); }
+        } catch (e) { T('Paper order failed: ' + e.message, 'amb'); return { err: e.message }; }
+      }
+      this.orders++; P.risk.audit('PEEK_' + o.type, { sym, side: o.side, entry: mk, stop: o.stop, tp1: o.tp1, usd: Math.round(o.usd) });
+      T(o.mode + ' ' + o.type.toLowerCase() + ' ' + o.side.toUpperCase() + ' ' + this.name(sym) + (o.type !== 'MARKET' ? ' · stop ' + this.fmt(o.stop) + ' · TP1 ' + this.fmt(o.tp1) : ''), 'acc'); return o;
+    },
+    key(e) {
+      const a = V183.peekKey(e, typing(e.target), this.open, !this.open && !!this.target()); if (!a) return false;
+      e.preventDefault(); e.stopImmediatePropagation(); if (a === 'close') this.close(); else this.show(this.target()); return true;
+    },
+    bind() {
+      if (document._x1832pk) return; document._x1832pk = true;
+      document.addEventListener('mousedown', (e) => { if (e.button === 1 && this.symOf(e.target)) e.preventDefault(); /* no autoscroll over peekable rows */ if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+      document.addEventListener('auxclick', (e) => { if (e.button === 1) { const s = this.symOf(e.target); if (s) { e.preventDefault(); e.stopImmediatePropagation(); this.show(s); } } else if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+      document.addEventListener('mouseup', (e) => { if (e.button === 3 || e.button === 4) Nav.key(e); }, true);
+      window.addEventListener('resize', () => { if (this.open) this.draw(); });
+    },
+  };
+
   /* ══ 9. stale service workers off, idle tracking, per-second tick ══ */
   const sw = () => { try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) navigator.serviceWorker.getRegistrations().then((rs) => { for (const r of rs) r.unregister().then((ok) => { if (ok) U.swGone++; }); }).catch(() => {}); } catch (e) { /* no SW API */ } };
   const lanePoll = async () => { try { const j = await api('/api/fast', null, 1500), ms = (j.lanes || []).map((l) => +l.p50 || +l.callP50 || 0).filter((x) => x > 0).sort((a, b) => a - b); U.laneMs = ms.length ? ms[ms.length >> 1] : null; } catch (e) { U.laneMs = null; } };
   const tick = () => {
-    try { Head.mount(); Head.paint(); Reactor.mount(); Labels.wrap(); Terms.wrapPalette(); TF.bind(); Tape.mount(); RadarTf.mount(); Bub.mount(); Grid.wrap(); Grid.bind(); Grid.header(); Ledger.mount(); if (tab() === 'port') { Ledger.paint(); Ledger.evo(); } Dock.paint(); if (tab() === 'brain') Reactor.start(); else Reactor.stop(); } catch (e) { console.warn('v183', e); }
+    try { Head.mount(); Head.paint(); Reactor.mount(); Labels.wrap(); Terms.wrapPalette(); TF.bind(); Tape.mount(); RadarTf.mount(); Bub.mount(); Grid.wrap(); Grid.bind(); Grid.header(); Ledger.mount(); Nav.mount(); Nav.wire(); Peek.bind(); if (tab() === 'port') { Ledger.paint(); Ledger.evo(); } Dock.paint(); if (tab() === 'brain') Reactor.start(); else Reactor.stop(); } catch (e) { console.warn('v183', e); }
   };
   U.start = () => {
     if (U.mounted) return; U.mounted = true; document.body.classList.add('x183');
@@ -34457,6 +34759,7 @@ const V183UI = (() => {
     sw(); tick(); Live.poll(true).then(() => Dock.paint()); lanePoll();
     for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, () => { U.idleAt = Date.now(); }, { passive: true, capture: true });
     window.addEventListener('keydown', (e) => {
+      if (Nav.key(e) || Peek.key(e)) return;
       if (Grid.key(e)) return;
       if (typing(e.target) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
       if (e.key === '0' && Bub.engines().some((E) => E.cv && E.cv.offsetParent)) { e.preventDefault(); Bub.reset(); }
@@ -34465,7 +34768,7 @@ const V183UI = (() => {
     const A = typeof V180UI !== 'undefined' ? V180UI.Alpha : null; if (A && !A._x183r) { A._x183r = true; const r0 = A.refresh; A.refresh = function (force) { if (!force && !U.autoScan) return Promise.resolve(); return r0.apply(this, arguments); }; }
     setInterval(tick, 1000); setInterval(() => Live.poll(false).then(() => Dock.paint()), 5000); setInterval(lanePoll, 4000);
   };
-  U.Head = Head; U.Reactor = Reactor; U.Dock = Dock; U.TF = TF; U.Tape = Tape; U.Bub = Bub; U.Grid = Grid; U.Ledger = Ledger; U.Live = Live; U.Modal = Modal; U.Terms = Terms; U.Labels = Labels;
+  U.Head = Head; U.Reactor = Reactor; U.Dock = Dock; U.TF = TF; U.Tape = Tape; U.Bub = Bub; U.Grid = Grid; U.Ledger = Ledger; U.Live = Live; U.Modal = Modal; U.Terms = Terms; U.Labels = Labels; U.Nav = Nav; U.Peek = Peek;
   return U;
 })();
 if (typeof window !== 'undefined' && typeof document !== 'undefined' && typeof boot === 'function') { const _b183 = boot; boot = async function () { await _b183.apply(this, arguments); try { V183UI.start(); } catch (e) { console.warn('v183 init', e); } }; }
