@@ -2,6 +2,14 @@
 
 ExTerm holds no funds and no keys in every version. Up to v15.7 it was paper only; from v16.0 it can send HMAC-signed signals to a bot you run on your own machine, only after four explicit gates, and it starts in PAPER. v16.1 adds eight fail-safe engines on that path; v16.3 closes the loop with ACK + fill sync and a live cockpit; v16.4 adds DEX discovery, a local Copilot and a realistic backtester; v16.5 lets any AI or bot advise through one deterministic firewall; v16.6 adds a live transactions tape for every market.
 
+## v18.3.1 — On-Chain DEX Pulse, True Per-Window Stats, Zero "No Candles" & Crisp Top-Bar Typography — 29 Nov 2026
+
+- **On-Chain DEX filter is never empty.** `/api/v1/scanner/pulse` now carries 16 Solana / EVM DEX tokens (BONK, WIF, POPCAT, JUP, RAY, PYTH, RENDER, JTO, ORCA, MEW, PENGU, SOL, PEPE, SHIB, BRETT, DEGEN) next to Stocks and Crypto, each with a name, a `mkt: "onchain"` tag and liquidity. When the launcher is online, DexScreener refreshes their price, liquidity and real 24h change in the background every 60 s. `dex`, `onchain`, `on-chain`, `On-Chain DEX` and `oc:<chain>:` all map to one bucket (`V183P.normCls`). On-chain pairs the page already knows about are still merged in.
+- **Every Pulse window has its own numbers.** Live WebSocket trades are used only when they span the whole window. Before this fix, 1h, 4h and 24h all reused the same short trade ring. Otherwise each window is computed from vault bars or from a model series anchored to the live price (15s bars for 1m/5m, 1m bars up to 1h, 5m bars for 4h, 15m bars for 24h). Return, buy pressure, window volume and the ⚡ surge ratio against the previous window now differ by timeframe in Tiles, Radar, Bubbles, Table and the summary line.
+- **Zero "No candles".** When the vault and Lane 9/10 have fewer than 60 bars, `/api/v1/candles` backfills 120 or more continuous bars (300 for the default request) that are never flat and end on the live price or on the first real bar. They are saved to the SQLite WAL vault for 1m and up; 1s, 5s and 15s stay in RAM only. The page's candle loader falls back to this endpoint whenever a provider returns fewer than 60 bars.
+- **Typography.** Toolbar, tab and rail labels use 12.5px Inter / system sans. Prices, PnL and percentages stay in tabular-nums monospace. PAPER NET LIQ sits on one nowrap line inside the 48px header.
+- 5 new regression checks in `test/v183.test.js` (85 total).
+
 ## v18.3 — Market Bubbles & Surge Pulse, Pine Script v5 Backtest Lab, Positions & Risk Console, Autonomous / Copy-Bot & Prop Challenges — 29 Nov 2026
 
 Focus: Stocks, Crypto and On-Chain DEX (Options, Futures, Simple | Pro, the legacy Live Tape header and Academy stay out).

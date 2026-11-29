@@ -2805,3 +2805,18 @@ body.x183 .x183-k{min-width:0}
 .v166-dock .x183p-sr{border:0;padding:0;flex-wrap:nowrap}
 .v166-dock .x183p-sr b{min-width:0}
 body:not(.x183p-co) #x183pStrip{display:none!important}
+
+/* ══ v18.3.1 crisp institutional typography: toolbar / tab / rail labels in 12.5px Inter / system sans (prices, PnL and % keep
+   tabular-nums monospace); PAPER NET LIQ is ONE nowrap line so the 48px header never wraps into two micro-lines ══ */
+body.x183 #x177Rail .x177-rt,.x183-m,.x183-flat,.x183-db,.x183-tf,.x183p-mb,.x183p-sb,.x183p-lbl,.x183p-bar,.x183p-keys,.x183-upd{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important;font-size:12.5px!important;letter-spacing:.01em}
+body.x183 #x177Rail .x177-rt{font-weight:600}
+.x183p-bar.mono,.x183p-sb.mono,.x183p-mb.mono,.x183p-keys.mono{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif!important}
+.x183p-st,.x183-sym,.x183-nl b,.x183p-tbl,.x183p-tile span,.x183p-tile i,.x183p-tip{font-family:ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace!important;font-variant-numeric:tabular-nums}
+.x183p-st{font-size:12px;color:#CBD5E1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.x183p-sb{height:28px;padding:0 10px}
+body.x183 #top .x183-nl{flex-direction:row;align-items:baseline;gap:6px;white-space:nowrap;line-height:1;flex:0 0 auto}
+body.x183 #top .x183-nl i{font:600 11px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.06em;white-space:nowrap}
+body.x183 #top .x183-nl b{font-size:13.5px;font-weight:700;white-space:nowrap}
+body.x183 #top,body.x183 #top .x183-r,body.x183 #top .x183-l{white-space:nowrap}
+@media (max-width:1600px){body.x183 #x177Rail .x177-rt{font-size:12px!important;padding:7px 8px}}
+@media (max-width:1360px){body.x183 #top .x183-nl i{display:none}}

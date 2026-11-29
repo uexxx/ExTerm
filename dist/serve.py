@@ -4081,30 +4081,117 @@ class WsMux:
         return {"venues": {v: {k: (round(x, 3) if isinstance(x, float) else x) for k, x in s.items()} for v, s in self.st.items()}, "syms": self.syms, "last": {k: v[0] for k, v in self.last.items()}, "recon": list(self.recon)[-5:], "offline": self.offline}
 
 PULSE_TF = {"10s": 10, "60s": 60, "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "24h": 86400, "1d": 86400, "7d": 604800, "30d": 2592000}
+# v18.3.1: the On-Chain DEX universe the pulse always carries (Solana + EVM token contracts; DexScreener hydrates price / liquidity /
+# 24h change in the background when online; the reference price / liquidity below are only the cold-start anchor)
+DEX_SEED = (
+    ("oc:solana:DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "BONK", 2.0e-5, 2.0e7), ("oc:solana:EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm", "WIF", 1.2, 3.0e7),
+    ("oc:solana:7GCihgDB8fe6KNjn2MYtkzZcRjQy3t9GHdC8uHYmW2hr", "POPCAT", 0.4, 1.0e7), ("oc:solana:JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", "JUP", 0.6, 2.0e7),
+    ("oc:solana:4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R", "RAY", 2.5, 1.5e7), ("oc:solana:HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3", "PYTH", 0.15, 5.0e6),
+    ("oc:solana:rndrizKT3MK1iimdxRdWabcF7Zg7AR5T4nud4EkHBof", "RENDER", 4.0, 5.0e6), ("oc:solana:jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL", "JTO", 2.0, 5.0e6),
+    ("oc:solana:orcaEKTdK7LKz57vaAYr9QeNsVEPfiu6QeMU1kektZE", "ORCA", 2.5, 4.0e6), ("oc:solana:MEW1gQWJ3nEXg2qgERiKu7FAFj79PHvQVREQUzScPP5", "MEW", 0.004, 8.0e6),
+    ("oc:solana:2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv", "PENGU", 0.02, 1.0e7), ("oc:solana:So11111111111111111111111111111111111111112", "SOL", 150.0, 5.0e7),
+    ("oc:eth:0x6982508145454Ce325dDbE47a25d4ec3d2311933", "PEPE", 1.0e-5, 4.0e7), ("oc:eth:0x95aD61b0a150d79219dCF64E1E6Cc01f0B64C4cE", "SHIB", 1.5e-5, 2.0e7),
+    ("oc:base:0x532f27101965dd16442E59d40670FaF5eBB142E4", "BRETT", 0.08, 1.0e7), ("oc:base:0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed", "DEGEN", 0.005, 5.0e6),
+)
+DEX_LIVE = {"at": 0.0, "busy": False, "rows": {}}  # sym → {px, liq, ch24, vol24} from DexScreener (online only)
+def dex_hydrate(fetch=None):
+    """one background DexScreener pass over DEX_SEED (batched per chain, inside the shared DEX_GATE budget)"""
+    try:
+        by = {}
+        for sym, _n, _p, _l in DEX_SEED: _x, ch, ca = sym.split(":", 2); by.setdefault(ch, []).append(ca)
+        for ch, cas in by.items():
+            got = dex_batch(ch, cas, fetch)["rows"]; low = {k.lower(): v for k, v in got.items()}
+            for ca in cas:
+                v = low.get(ca.lower())
+                if v and v.get("px", 0) > 0: DEX_LIVE["rows"]["oc:%s:%s" % (ch, ca)] = v
+    except Exception: pass
+    finally: DEX_LIVE["at"] = time.time(); DEX_LIVE["busy"] = False
+def dex_seed_info(sym):
+    """(name, anchor px, liquidity, live 24h % or None) for a seeded DEX token; live DexScreener values win"""
+    for s, n, p, l in DEX_SEED:
+        if s == sym: v = DEX_LIVE["rows"].get(s) or {}; return n, v.get("px") or p, v.get("liq") or l, (v.get("ch24") if v.get("px") else None)
+    return None
+def anchor_px(sym, mux=None):
+    """best known live price for a symbol: WebSocket last → DexScreener → page feed poller → seeded DEX reference → 0 (unknown)"""
+    try:
+        if mux is not None and sym in mux.last and mux.last[sym][0] > 0: return float(mux.last[sym][0])
+    except Exception: pass
+    v = DEX_LIVE["rows"].get(sym)
+    if v and v.get("px", 0) > 0: return float(v["px"])
+    try:
+        c = FEED.cache.get(sym) if FEED is not None else None
+        if c and c.get("p", 0) > 0: return float(c["p"])
+    except Exception: pass
+    d = dex_seed_info(sym)
+    return float(d[1]) if d else 0.0
+def _sig(x): return float("%.10g" % x)
+def backfill_bars(sym, tf, n, px=0.0, end_t=None):
+    """n continuous, never-flat OHLCV bars (seeded per symbol + timeframe) whose last close is px (when known) and whose last bar
+    is end_t (default: the current bucket). Every bar has h > max(o, c) ≥ min(o, c) > l, at any price scale (BONK 2e-5 included)"""
+    s = TF_SEC[tf]; raw = sample_bars(sym, tf, n); f = (px / raw[-1][4]) if px > 0 and raw[-1][4] > 0 else 1.0; out = []
+    for i, b in enumerate(raw):
+        o, c = b[1] * f, b[4] * f; h, l = max(b[2] * f, max(o, c) * (1 + 2e-4)), min(b[3] * f, min(o, c) * (1 - 2e-4))
+        t = b[0] if end_t is None or tf in ("1w", "1M") else int(end_t) - (n - 1 - i) * s
+        out.append([t, _sig(o), _sig(h), _sig(l), _sig(c), b[5]])
+    return out
+PULSE_BASE = (("15s", 300), ("1m", 3600), ("5m", 14400), ("15m", 86400))  # (bar tf, largest window it serves)
+def pulse_bars(sym, sec, vault=None, px=0.0, synth=True):
+    """two windows of bars (the selected one + the one before it) at a resolution that suits the window: vault first, else a
+    deterministic model series anchored to the live price (src 'model'). Returns (bars, src)"""
+    tfb, mx = next(((t, m) for t, m in PULSE_BASE if sec <= m), PULSE_BASE[-1]); bs = TF_SEC[tfb]; n = max(2, int(2 * sec // bs)); now = time.time()
+    if vault is not None:
+        for vt in ((tfb, "1m") if tfb == "15s" else (tfb,)):
+            try: b = vault.get(sym, vt, 4000, since=int(now - 2 * sec - TF_SEC[vt]))
+            except Exception: b = []
+            if len(b) >= max(2, int(2 * sec // TF_SEC[vt]) * 0.6): return b, "vault"
+    if not synth: return [], ""
+    N = max(n, int(2 * mx // bs)); return backfill_bars(sym, tfb, N, px)[-n:], "model"
+def pulse_stats(bars, sec, now=None):
+    """bars → (ret %, buy pressure, window $ volume, previous-window $ volume, previous-window buy pressure) for one window"""
+    now = now or time.time(); cut = now - sec; cur = [r for r in bars if r[0] >= cut]
+    if cur: prev = [r for r in bars if r[0] < cut]
+    else: k = max(1, len(bars) // 2); cur, prev = bars[-k:], bars[:-k]
+    def bpo(rs, ret):
+        tot = sum(r[5] or 0 for r in rs); up = sum((r[5] or 0) for r in rs if r[4] >= r[1]); share = up / tot if tot > 0 else 0.5
+        return max(0.05, min(0.95, 0.5 * share + 0.5 * (0.5 + max(-1.0, min(1.0, ret / 10)) * 0.4)))
+    ret = (cur[-1][4] / cur[0][1] - 1) * 100 if cur[0][1] > 0 else 0.0
+    pret = (prev[-1][4] / prev[0][1] - 1) * 100 if prev and prev[0][1] > 0 else 0.0
+    return ret, bpo(cur, ret), sum(r[4] * (r[5] or 0) for r in cur), sum(r[4] * (r[5] or 0) for r in prev), (bpo(prev, pret) if prev else None)
+def pulse_universe():
+    return [c + "-USD" for c in CR_UNI] + list(EQ_UNI[:8]) + [s for s, _n, _p, _l in DEX_SEED]
 def scanner_pulse(tf, mux=None, vault=None, offline=False, syms=None):
-    """% return + buy-pressure ratio per symbol over one window: live WebSocket trades first, then the vault, then (offline) seeded bars"""
+    """% return + buy-pressure ratio per symbol over one window: live WebSocket trades when they cover the whole window, else vault
+    bars, else a model series anchored to the live price, so every window (1m … 24h) has its own return / buy pressure / volume / surge.
+    v18.3.1: the On-Chain DEX universe (DEX_SEED, DexScreener-hydrated) rides alongside Stocks and Crypto"""
     if tf not in PULSE_TF: raise ValueError("unsupported timeframe")
     t0 = time.perf_counter(); sec = PULSE_TF[tf]; now = time.time(); rows = []
-    for s in syms or ([c + "-USD" for c in CR_UNI] + list(EQ_UNI[:8])):
+    if not offline and not DEX_LIVE["busy"] and now - DEX_LIVE["at"] > 60:
+        DEX_LIVE["busy"] = True; threading.Thread(target=dex_hydrate, daemon=True).start()
+    for s in syms or pulse_universe():
         ret = bp = None; px = 0.0; src = ""; vol = vprev = 0.0; bprev = None  # v18.3: + window volume, previous-window volume / buy pressure (⚡ surge ratio)
         if mux is not None and s in mux.ring:
-            with mux.lock: w2 = [x for x in mux.ring[s] if now * 1000 - x[0] <= 2 * sec * 1000]
-            w = [x for x in w2 if now * 1000 - x[0] <= sec * 1000]; pw = [x for x in w2 if now * 1000 - x[0] > sec * 1000]
-            if w:
-                b = sum(x[1] * x[2] for x in w if x[3] == "buy"); tot = sum(x[1] * x[2] for x in w); px = w[-1][1]; bp = b / tot if tot > 0 else 0.5; src = "ws"; vol = tot
-                if w[0][1] > 0: ret = (w[-1][1] / w[0][1] - 1) * 100
-            if pw: pt = sum(x[1] * x[2] for x in pw); vprev = pt; bprev = (sum(x[1] * x[2] for x in pw if x[3] == "buy") / pt) if pt > 0 else None
-        if ret is None and vault is not None:
-            vtf = "1m" if sec <= 86400 else "1h"; bars = vault.get(s, vtf, 4000, since=int(now - 2 * sec)); cut = now - sec
-            cur = [r for r in bars if r[0] >= cut]; prev = [r for r in bars if r[0] < cut]
-            if len(cur) >= 2: ret = (cur[-1][4] / cur[0][1] - 1) * 100; px = px or cur[-1][4]; src = src or "vault"; vol = vol or sum(r[4] * (r[5] or 0) for r in cur); vprev = vprev or sum(r[4] * (r[5] or 0) for r in prev)
-        if ret is None and offline:
-            tfb = "1m" if sec <= 3600 else "1h" if sec <= 7 * 86400 else "1d"; n = max(2, min(300, int(sec // TF_SEC[tfb]) + 1)); bars = sample_bars(s, tfb, 2 * n)
-            cur, prev = bars[n:], bars[:n]; ret = (cur[-1][4] / cur[0][1] - 1) * 100; px = cur[-1][4]; src = "sample"; vol = sum(r[4] * r[5] for r in cur); vprev = sum(r[4] * r[5] for r in prev)
-            if prev and prev[0][1] > 0: bprev = max(0.05, min(0.95, 0.5 + max(-1.0, min(1.0, (prev[-1][4] / prev[0][1] - 1) * 10)) * 0.4))
+            with mux.lock: ring = list(mux.ring[s])
+            if ring: px = ring[-1][1]
+            if ring and now * 1000 - ring[0][0] >= sec * 1000 * 0.9:  # the ring really spans the window (else 1h / 4h / 24h would all equal the ring)
+                w2 = [x for x in ring if now * 1000 - x[0] <= 2 * sec * 1000]
+                w = [x for x in w2 if now * 1000 - x[0] <= sec * 1000]; pw = [x for x in w2 if now * 1000 - x[0] > sec * 1000]
+                if w:
+                    b = sum(x[1] * x[2] for x in w if x[3] == "buy"); tot = sum(x[1] * x[2] for x in w); px = w[-1][1]; bp = b / tot if tot > 0 else 0.5; src = "ws"; vol = tot
+                    if w[0][1] > 0: ret = (w[-1][1] / w[0][1] - 1) * 100
+                if pw: pt = sum(x[1] * x[2] for x in pw); vprev = pt; bprev = (sum(x[1] * x[2] for x in pw if x[3] == "buy") / pt) if pt > 0 else None
+        if ret is None:
+            ap = px or anchor_px(s, mux) or sample_bars(s, "1h", 2)[-1][4]  # one stable price per symbol across every window
+            bars, bsrc = pulse_bars(s, sec, vault, ap, synth=True)
+            if bars:
+                ret, bp2, vol, vprev, bprev = pulse_stats(bars, sec, now); bp = bp2; px = px or bars[-1][4]; src = "sample" if offline and bsrc == "model" else bsrc
+        d = dex_seed_info(s)
+        if d and tf in ("24h", "1d") and d[3] is not None: ret = float(d[3])  # the real DexScreener 24h change when hydrated
         if ret is None: continue
         if bp is None: bp = max(0.05, min(0.95, 0.5 + max(-1.0, min(1.0, ret / 10)) * 0.4))
-        rows.append({"sym": s, "ret": round(ret, 4), "bp": round(bp, 4), "px": px, "src": src, "vol": round(vol, 2), "volPrev": round(vprev, 2), "bpPrev": round(bprev, 4) if bprev is not None else None})
+        row = {"sym": s, "ret": round(ret, 4), "bp": round(bp, 4), "px": px, "src": src, "vol": round(vol, 2), "volPrev": round(vprev, 2), "bpPrev": round(bprev, 4) if bprev is not None else None,
+               "mkt": "onchain" if s.startswith("oc:") else "crypto" if "-" in s else "stocks"}
+        if d: row["name"], row["liq"] = d[0], round(float(d[2]), 2)
+        rows.append(row)
     return {"tf": tf, "rows": rows, "ts": now, "ms": round((time.perf_counter() - t0) * 1000, 3)}
 
 BRIDGE = {"at": 0.0, "version": "", "mock": False, "beats": 0}
@@ -4242,7 +4329,15 @@ class H(http.server.BaseHTTPRequestHandler):
                             try: lr = json.loads(body).get("rows") or []
                             except Exception: lr = []
                             if len(lr) > len(rows): rows, src = [[r.get("t"), r.get("o"), r.get("h"), r.get("l"), r.get("c"), r.get("v", 0)] if isinstance(r, dict) else r for r in lr][-n:], "lane%d:%s" % (ln, state)
-                        if len(rows) < min(n, 50) and "--offline" in sys.argv: rows, src = [list(b) for b in sample_bars(sym, tf, min(n, 1500))], "sample"
+                    if len(rows) < min(n, 60):  # v18.3.1: never "No candles": backfill 120+ continuous, never-flat bars anchored to the live price (persisted to the vault)
+                        want = min(n, max(120, min(n, 300))); real = [r for r in rows if r and r[4]]
+                        ap = real[0][1] if real else anchor_px(sym, MUX); end = (real[0][0] - TF_SEC[tf]) if real else None
+                        fill = backfill_bars(sym, tf, max(1, want - len(real)), ap, end)
+                        if real: fill = [b for b in fill if b[0] < real[0][0]]
+                        if VAULT is not None and tf in VAULT_TFS and TF_SEC[tf] >= 60 and fill:  # 1s–15s stay RAM-only: a stale sub-minute series must not be replayed later
+                            try: VAULT.put(sym, tf, fill)
+                            except Exception: pass
+                        rows = (fill + real)[-n:]; src = (src + "+backfill") if src else ("sample" if "--offline" in sys.argv else "backfill")
                     return self._send(200, json.dumps({"ok": True, "out": {"sym": sym, "tf": tf, "rows": rows, "src": src or "warming", "ms": round((time.perf_counter() - t0) * 1000, 3)}}).encode(), "application/json", {"Server-Timing": "candles;dur=%.3f;desc=%s" % ((time.perf_counter() - t0) * 1000, src or "warming")})
                 return self._send(404, b'{"error":"not found"}')
             m9 = re.match(r"^/api/lane(9|1[0-9]|2[0-6])/([a-z0-9]{2,12})$", p)

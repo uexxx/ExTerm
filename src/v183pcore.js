@@ -21,8 +21,10 @@ const V183P = (() => {
 
   /* ══ 0. asset classes (Options, Futures and Academy are permanently out of scope) ══ */
   P.CLASSES = [['all', 'All'], ['stocks', 'Stocks'], ['crypto', 'Crypto'], ['onchain', 'On-Chain DEX']];
-  P.classOf = (sym) => { const s = String(sym || ''); if (/^oc:/i.test(s)) return 'onchain'; if (/-(USD|USDT|USDC|PERP)$/i.test(s) || /^(BTC|ETH|SOL|XRP|DOGE|AVAX|LINK|SUI|HYPE)$/i.test(s)) return 'crypto'; return 'stocks'; };
-  P.inClass = (sym, cls) => !cls || cls === 'all' || P.classOf(sym) === cls;
+  /* v18.3.1: every spelling of the on-chain bucket (dex · onchain · on-chain · On-Chain DEX · oc:<chain>:) is ONE class */
+  P.normCls = (c) => { const s = String(c == null ? '' : c).trim().toLowerCase().replace(/[\s_]+/g, '-'); if (!s || s === 'all') return 'all'; if (/^(dex|onchain|on-chain|on-chain-dex|oc|defi)$/.test(s)) return 'onchain'; if (/^(stock|stocks|equity|equities|0dte|stocks-\/-0dte)$/.test(s)) return 'stocks'; if (/^(crypto|perps?|crypto-\/-perps|spot)$/.test(s)) return 'crypto'; return s; };
+  P.classOf = (sym, mkt) => { const m = mkt ? P.normCls(mkt) : ''; if (m === 'onchain' || m === 'stocks' || m === 'crypto') return m; const s = String(sym || ''); if (/^(oc|dex):/i.test(s)) return 'onchain'; if (/-(USD|USDT|USDC|PERP)$/i.test(s) || /^(BTC|ETH|SOL|XRP|DOGE|AVAX|LINK|SUI|HYPE)$/i.test(s)) return 'crypto'; return 'stocks'; };
+  P.inClass = (sym, cls, mkt) => { const c = P.normCls(cls); return c === 'all' || P.classOf(sym, mkt) === c; };
   /* the order ticket header: BUY | SELL for Stocks & Crypto, SWAP BUY | SWAP SELL for On-Chain DEX */
   P.ticketSides = (sym) => (P.classOf(sym) === 'onchain' ? ['SWAP BUY', 'SWAP SELL'] : ['BUY', 'SELL']);
 
@@ -78,13 +80,13 @@ const V183P = (() => {
   const GA = Math.PI * (3 - Math.sqrt(5));
   /* universe rows: {sym, liq, honeypot, whales[], form4[], tf: {'1h': {ret, bp, vol, volPrev, bpPrev, volHist}}} */
   P.frame = (uni, tf, o) => {
-    const t0 = (typeof performance !== 'undefined' ? performance : Date).now(), opt = Object.assign({ cls: 'all', safe: true, density: 1, now: Date.now() }, o || {});
+    const t0 = (typeof performance !== 'undefined' ? performance : Date).now(), opt = Object.assign({ cls: 'all', safe: true, density: 1, now: Date.now() }, o || {}); opt.cls = P.normCls(opt.cls);
     const rows = [], blocked = [];
     for (const u of uni || []) {
-      const s = (u.tf && u.tf[tf]) || null; if (!s || !Number.isFinite(+s.ret)) continue; if (!P.inClass(u.sym, opt.cls)) continue;
+      const s = (u.tf && u.tf[tf]) || null; if (!s || !Number.isFinite(+s.ret)) continue; if (!P.inClass(u.sym, opt.cls, u.mkt)) continue;
       const rs = P.rugShield({ sym: u.sym, liq: u.liq, honeypot: u.honeypot, sellTax: u.sellTax, vol: s.vol, volHist: s.volHist, volZ: s.volZ });
       const sg = P.surge(s), h = P.halo(u, tf, opt.now), bp = clamp(num(s.bp, 0.5), 0, 1);
-      const r = { sym: u.sym, cls: P.classOf(u.sym), ret: +s.ret, bp, bpTxt: Math.round(bp * 100) + '% buys', surge: sg.x, surgeTxt: sg.label, hot: sg.hot, halo: h, safe: rs.safe, trap: rs.why, px: num(s.px || u.px), liq: u.liq, up: +s.ret >= 0 };
+      const r = { sym: u.sym, name: u.name, cls: P.classOf(u.sym, u.mkt), ret: +s.ret, bp, bpTxt: Math.round(bp * 100) + '% buys', surge: sg.x, surgeTxt: sg.label, hot: sg.hot, halo: h, safe: rs.safe, trap: rs.why, px: num(s.px || u.px), liq: u.liq, up: +s.ret >= 0 };
       if (!rs.safe) { blocked.push(r); if (opt.safe) continue; }
       rows.push(r);
     }
