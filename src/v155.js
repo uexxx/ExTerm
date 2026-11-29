@@ -73,7 +73,7 @@ const V155UI = (() => {
 
   /* ══ header: Ctrl+K pill, quiet status dots, ⋯ More, Simple | Pro, Reset Clean View ══ */
   const mountHeader = () => {
-    const top = $('#top'); if (!top || $('#v155Ws')) return;
+    const top = $('#top'); if (!top || $('#v155Reset')) return;
     const pal = $('#btnPalette'), search = top.querySelector('.search');
     if (pal) { pal.classList.add('v155-pal'); pal.innerHTML = `<span aria-hidden="true">⌕</span><span class="v155-palt" data-i18n="v155.search">${esc(T('v155.search'))}</span><kbd>Ctrl K</kbd>`; pal.setAttribute('aria-label', T('v155.search')); if (search) search.after(pal); }
     const st = el('div', 'v155-status'); st.id = 'v155Status'; st.setAttribute('role', 'group'); st.title = 'Status (click to expand)';
@@ -87,10 +87,9 @@ const V155UI = (() => {
     menu.addEventListener('click', () => setTimeout(() => { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); }, 0));
     document.addEventListener('pointerdown', (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== more && !e.target.closest('.th-pop, [role="menu"]:not(#v155More)')) { menu.hidden = true; more.setAttribute('aria-expanded', 'false'); } }, true);
     document.body.appendChild(menu);
-    const ws = el('div', 'seg v155-ws', `<button type="button" data-ws="simple" data-i18n="v155.simple">${esc(T('v155.simple'))}</button><button type="button" data-ws="pro" data-i18n="v155.pro">${esc(T('v155.pro'))}</button>`); ws.id = 'v155Ws'; ws.setAttribute('role', 'group'); ws.setAttribute('aria-label', 'Workspace mode');
-    ws.addEventListener('click', (e) => { const b = e.target.closest('[data-ws]'); if (b) setWs(b.dataset.ws); });
+    /* v18.3: the Simple | Pro switch is gone (PAPER TRADING | LIVE TRADING lives in the one 48px header); every tab is always available */
     const rst = el('button', 'ghost v155-reset', '↺'); rst.id = 'v155Reset'; rst.type = 'button'; rst.dataset.i18nTitle = 'v155.reset'; rst.title = T('v155.reset'); rst.setAttribute('aria-label', T('v155.reset')); rst.addEventListener('click', () => U.reset());
-    const eq = top.querySelector('.eqbox'); (eq || st).after(ws); ws.after(rst);
+    const eq = top.querySelector('.eqbox'); (eq || st).after(rst);
     const lang = $('#btnLang'); (lang || rst).after(more);
   };
 
@@ -109,8 +108,7 @@ const V155UI = (() => {
   };
   const paintGroups = () => { for (const b of document.querySelectorAll('#nav button[data-gkey]')) b.dataset.glabel = T(b.dataset.gkey); };
   const setWs = (m) => {
-    const c = cfg(); c.ws = V155.mode(m); saveState(); document.body.classList.toggle('v155-simple', c.ws === 'simple');
-    for (const b of document.querySelectorAll('#v155Ws [data-ws]')) { const on = b.dataset.ws === c.ws; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
+    const c = cfg(); c.ws = 'pro'; saveState(); // v18.3: Simple mode removed (argument ignored; kept for old saved states) document.body.classList.toggle('v155-simple', c.ws === 'simple');
     const cur = $('#nav button[data-tab].on'); if (c.ws === 'simple' && cur && !V155.SIMPLE_TABS.includes(cur.dataset.tab) && typeof showTab === 'function') showTab('markets');
     setTimeout(() => window.dispatchEvent(new Event('resize')), 30);
   };
@@ -240,7 +238,6 @@ const V155UI = (() => {
       quantEntries(),
       [{ id: 'lb:perp', l: 'Perp Trader Leaderboard', alt: T('lb.perp'), k: 'leaderboard perp hyperliquid alpha score top traders', g: 'leaderboard', f: () => { showTab('social'); if (lb()) lb().showPerp(true); spot('#lbPerp'); } },
         { id: 'lb:smart', l: 'Smart-Money Wallet Leaderboard', alt: T('lb.smart'), k: 'leaderboard smart money wallet tracker on-chain', g: 'leaderboard', f: () => { if (ST.mode !== 'onchain') setMode('onchain'); showTab('whales'); setTimeout(() => { const d = $('#lbSmart'); if (d) { d.open = true; spot('#lbSmart > summary'); } }, 120); } },
-        { id: 'ws:simple', l: 'Workspace: ' + T('v155.simple'), k: 'simple mode clean minimal beginner', g: 'workspace', f: () => setWs('simple') }, { id: 'ws:pro', l: 'Workspace: ' + T('v155.pro'), k: 'pro mode all tabs advanced', g: 'workspace', f: () => setWs('pro') },
         { id: 'ws:reset', l: T('v155.reset'), alt: 'Reset Clean View', k: 'reset clean declutter close drawers overlays off', g: 'workspace', f: () => U.reset() }, { id: 'ws:zen', l: T('v155.zen') + ' (F)', alt: 'Zen Chart Focus', k: 'zen focus full width hide sidebars', g: 'workspace', f: () => { showTab('markets'); zen(); } }],
       typeof V154 !== 'undefined' ? V154.MODULES.map((m) => ({ id: 'learn:' + m.id, l: '🎓 ' + m.title, k: m.what + ' ' + (m.key || ''), g: 'Learn ExTerm', f: () => LearnUI.open(m.id) })) : []);
     if (q.trim().length >= 2) {

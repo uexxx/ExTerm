@@ -27,7 +27,9 @@ const V173UI = (() => {
   /* ══ 1. live bubble engine ══ */
   const sprites = new Map();
   const bucket = (col) => { const c = clamp(fin(col) ? col : 0, -1, 1), b = Math.round(c * 4); return b === 0 && c !== 0 ? (c > 0 ? 1 : -1) : b; }; // −4 … 4: emerald / crimson, gold only for exactly flat
-  const rgbOf = (b) => { const k = Math.abs(b) / 4; if (b === 0) return [212, 175, 55]; return b > 0 ? [Math.round(30 + 17 * k), Math.round(150 + 58 * k), Math.round(100 + 38 * k)] : [Math.round(200 + 55 * k), Math.round(80 + 10 * k), Math.round(88 + 7 * k)]; };
+  /* v18.3: Bullion Gold gainers / Crimson losers (deeper shade = bigger move) */
+  const rgbOf = (b) => { const k = Math.abs(b) / 4; if (b === 0) return [212, 175, 55]; return b > 0 ? [Math.round(185 + 60 * k), Math.round(145 + 55 * k), Math.round(45 + 30 * k)] : [Math.round(170 + 69 * k), Math.round(50 + 18 * k), Math.round(50 + 18 * k)]; };
+  const RC = { up: '245,200,75', dn: '239,68,68', gold: '245,200,75' }, ZC = (z) => (typeof V183 !== 'undefined' ? V183.clampZoom(z) : Math.max(0.65, Math.min(2, z)));
   const sprite = (kind, b) => {
     const key = kind + b; if (sprites.has(key)) return sprites.get(key);
     const S = 128, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'), [r, gg, bb] = rgbOf(b), m = S / 2;
@@ -38,7 +40,7 @@ const V173UI = (() => {
   };
   /* cfg: {host, height() (css px), writeBack(n), tip(n) → html|null, tipEl, onPick(n, e), refresh() → items, label, axis} */
   const Live = (cv, cfg) => {
-    const E = { cv, nodes: [], byId: new Map(), raf: 0, fps: 0, frames: 0, fpsAt: 0, last: 0, pulses: 0, rings: 0, ptr: { x: 0, y: 0, on: false, r: 70 }, drag: null, W: 0, H: 0, dead: false, paused: false, energy: 0, suppress: false };
+    const E = { cv, nodes: [], byId: new Map(), raf: 0, fps: 0, frames: 0, fpsAt: 0, last: 0, pulses: 0, rings: 0, ptr: { x: 0, y: 0, on: false, r: 70 }, drag: null, W: 0, H: 0, dead: false, paused: false, energy: 0, suppress: false, zoom: 1, wheels: 0 };
     const ctx = cv.getContext('2d');
     const size = () => { const w = Math.max(240, Math.round((cfg.host && cfg.host.clientWidth) || cv.clientWidth || 900)), h = Math.max(260, Math.round(cfg.height ? cfg.height() : cv.clientHeight || 440)), d = DPR(); if (w === E.W && (h === E.H || (h < E.H && E.H - h < 6)) && cv.width === Math.round(w * d)) return false; /* grow at once, shrink past 6 px */ const sx = E.W ? w / E.W : 1, sy = E.H ? h / E.H : 1; E.W = w; E.H = h; cv.width = Math.round(w * d); cv.height = Math.round(h * d); cv.style.width = w + 'px'; cv.style.height = h + 'px'; for (const n of E.nodes) { n.x *= sx; n.y *= sy; } layout(); return true; };
     const layout = () => { const B = V173.box(E.W, E.H, 0.85), R = V173.radii(E.nodes.map((n) => n.size), E.W, E.H, { frac: cfg.frac || 0.3 }); E.nodes.forEach((n, i) => { n.r = R[i]; n.tx = B.x0 + n.tx01 * B.w; n.ty = B.y0 + n.ty01 * B.h; }); };
@@ -59,7 +61,9 @@ const V173UI = (() => {
       wake();
     };
     const hit = (x, y) => { for (let i = E.nodes.length - 1; i >= 0; i--) { const n = E.nodes[i]; if (Math.hypot(n.x - x, n.y - y) <= n.r) return n; } return null; };
-    const pos = (e) => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    /* v18.3: screen → world under the centre-anchored zoom, so hits / drags stay exact at 0.65× … 2.0× */
+    const pos = (e) => { const b = cv.getBoundingClientRect(), z = E.zoom || 1, x = e.clientX - b.left, y = e.clientY - b.top; return z === 1 ? { x, y } : { x: E.W / 2 + (x - E.W / 2) / z, y: E.H / 2 + (y - E.H / 2) / z }; };
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); E.wheels++; E.zoom = ZC((E.zoom || 1) * (e.deltaY > 0 ? 0.9 : 1.1)); wake(); }, { passive: false }); // the page never scrolls under a bubble map
     let dr = null;
     cv.addEventListener('pointermove', (e) => { const p = pos(e); E.ptr.x = p.x; E.ptr.y = p.y; E.ptr.on = true; if (dr) { const now = performance.now(), dt = Math.max(0.008, (now - dr.t) / 1000); dr.vx = (p.x - dr.n.x) / dt; dr.vy = (p.y - dr.n.y) / dt; dr.n.x = p.x; dr.n.y = p.y; dr.t = now; dr.moved += Math.hypot(e.movementX || 0, e.movementY || 0); } const h = dr ? dr.n : hit(p.x, p.y); E.hover = h; cv.style.cursor = h ? (dr ? 'grabbing' : 'grab') : 'default'; if (cfg.tipEl) { const html = h && cfg.tip ? cfg.tip(h) : null; if (!html) cfg.tipEl.hidden = true; else { cfg.tipEl.innerHTML = html; cfg.tipEl.hidden = false; const c = P4.clampTip(h.x + h.r + 8, h.y - 40, cfg.tipEl.offsetWidth, cfg.tipEl.offsetHeight, E.W, E.H); cfg.tipEl.style.left = c.x + 'px'; cfg.tipEl.style.top = c.y + 'px'; } } });
     cv.addEventListener('pointerleave', () => { E.ptr.on = false; E.hover = null; if (cfg.tipEl) cfg.tipEl.hidden = true; });
@@ -77,13 +81,13 @@ const V173UI = (() => {
       E.frames++; if (!E.fpsAt) E.fpsAt = now; if (now - E.fpsAt >= 1000) { E.fps = Math.round((E.frames * 1000) / (now - E.fpsAt)); E.frames = 0; E.fpsAt = now; }
       V173.step(E.nodes, dt, t, E.W, E.H, { ptr: E.ptr }); E.energy = V173.energy(E.nodes);
       if (cfg.writeBack) for (const n of E.nodes) cfg.writeBack(n);
-      const d = DPR(); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, E.W, E.H);
+      const d = DPR(), z = E.zoom = ZC(E.zoom || 1); ctx.setTransform(d, 0, 0, d, 0, 0); ctx.clearRect(0, 0, E.W, E.H); if (z !== 1) ctx.setTransform(d * z, 0, 0, d * z, d * (E.W / 2) * (1 - z), d * (E.H / 2) * (1 - z));
       const B = V173.box(E.W, E.H, 0.85); ctx.strokeStyle = 'rgba(212,175,55,.14)'; ctx.setLineDash([4, 6]); ctx.beginPath(); ctx.moveTo(B.x0, B.y0 + B.h / 2); ctx.lineTo(B.x0 + B.w, B.y0 + B.h / 2); ctx.stroke(); ctx.setLineDash([]);
       ctx.globalCompositeOperation = 'lighter';
       for (const n of E.nodes) { // additive halos, breathing + flashing: bubbles are never dark
         n.beat -= dt; if (n.beat <= 0) { n.beat = 2 + Math.random() * 5; n.rings.push({ a: 0, c: 'gold', w: 0.55 }); n.flash = Math.max(n.flash, 0.35); E.pulses++; }
         n.flash *= Math.exp(-dt * 2.4); const glow = clamp(0.5 + 0.22 * Math.sin(t * 2.7 + n.ph) + n.flash * 0.6, 0, 1.3), hr = n.r * (2.0 + n.flash * 0.6);
-        ctx.globalAlpha = Math.min(1, glow); ctx.drawImage(sprite('halo', bucket(n.col)), n.x - hr, n.y - hr, hr * 2, hr * 2);
+        ctx.globalAlpha = Math.min(0.22, 0.22 * glow); ctx.drawImage(sprite('halo', bucket(n.col)), n.x - hr, n.y - hr, hr * 2, hr * 2); // v18.3: 0.22 alpha glow
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
       for (const n of E.nodes) ctx.drawImage(sprite('ball', bucket(n.col)), n.x - n.r, n.y - n.r, n.r * 2, n.r * 2);
@@ -91,14 +95,14 @@ const V173UI = (() => {
       for (const n of E.nodes) { // specular highlight + shockwave rings
         const sr = n.r * 0.42; ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 3.1 + n.ph) + n.flash * 0.3; ctx.drawImage(sprite('spec', 0), n.x - n.r * 0.36 - sr, n.y - n.r * 0.4 - sr, sr * 2, sr * 2);
         ctx.globalAlpha = 1; n.rings = n.rings.filter((g) => g.a < 1);
-        for (const g of n.rings) { g.a += dt * 1.25; const rr = n.r + g.a * (34 + n.r * 1.5), al = (1 - g.a) * g.w; ctx.strokeStyle = `rgba(${C[g.c] || C.gold},${al.toFixed(3)})`; ctx.lineWidth = 1 + 2.6 * (1 - g.a) * g.w; ctx.beginPath(); ctx.arc(n.x, n.y, rr, 0, 6.2832); ctx.stroke(); E.rings++; }
+        for (const g of n.rings) { g.a += dt * 1.25; const rr = n.r + g.a * (34 + n.r * 1.5), al = (1 - g.a) * g.w; ctx.strokeStyle = `rgba(${RC[g.c] || RC.gold},${al.toFixed(3)})`; ctx.lineWidth = 1 + 2.6 * (1 - g.a) * g.w; ctx.beginPath(); ctx.arc(n.x, n.y, rr, 0, 6.2832); ctx.stroke(); E.rings++; }
       }
       ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       for (const n of E.nodes) {
         if (n.r < 10) continue; const fs = clamp(n.r * 0.4, 9, 20), lab = String(n.label || '?'), has = fin(n.ch) && n.r >= 17, yy = has ? n.y - fs * 0.38 : n.y;
         ctx.font = `800 ${fs}px Inter, system-ui, sans-serif`; let s = lab; const mx = n.r * 1.8; if (ctx.measureText(s).width > mx) { while (s.length > 2 && ctx.measureText(s + '…').width > mx) s = s.slice(0, -1); s += '…'; }
         ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.strokeText(s, n.x, yy); ctx.fillStyle = '#fffaf0'; ctx.fillText(s, n.x, yy);
-        if (has) { const f2 = clamp(fs * 0.78, 8, 15); ctx.font = `700 ${f2}px ui-monospace, Menlo, monospace`; const pt = pctTxt(n.ch); ctx.strokeText(pt, n.x, n.y + fs * 0.62); ctx.fillStyle = n.ch >= 0 ? '#c9ffe3' : '#ffd3d4'; ctx.fillText(pt, n.x, n.y + fs * 0.62); }
+        if (has) { const f2 = clamp(fs * 0.78, 8, 15); ctx.font = `700 ${f2}px ui-monospace, Menlo, monospace`; const pt = pctTxt(n.ch); ctx.strokeText(pt, n.x, n.y + fs * 0.62); ctx.fillStyle = '#fffaf0'; ctx.fillText(pt, n.x, n.y + fs * 0.62); }
         if (E.hover === n) { ctx.strokeStyle = TH.gold2; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 3, 0, 6.2832); ctx.stroke(); }
       }
       E.raf = requestAnimationFrame(draw);

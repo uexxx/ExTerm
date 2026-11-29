@@ -223,7 +223,7 @@ const KeysHub = (() => {
   // ── installable app (only when served by the launcher; file:// pages can't register a service worker) ──
   if (location.protocol.startsWith('http') && 'serviceWorker' in navigator && J.proxy) {
     if (!document.querySelector('link[rel="manifest"]')) { const l = document.createElement('link'); l.rel = 'manifest'; l.href = '/manifest.webmanifest'; document.head.appendChild(l); }
-    navigator.serviceWorker.register('/sw.js').catch(() => { /* optional */ });
+    /* v18.3: no service worker (stale caches served old bundles); V183UI unregisters any left from older versions on boot */
   }
   // small screens: a lighter, touch-friendly layout
   const mq = window.matchMedia('(max-width: 760px)'), mob = () => document.documentElement.classList.toggle('is-mobile', mq.matches);

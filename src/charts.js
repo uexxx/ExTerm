@@ -197,7 +197,7 @@ class CandleChart {
     }
     for (let i = start; i < end && (T === 'candles' || T === 'ha'); i++) {
       const k = T === 'ha' && ind.ha ? ind.ha[i] : D[i], x = kx(i), up = k.c >= k.o, c = up ? col.up : col.dn;
-      g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 1;
+      g.globalAlpha = 1; g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 1.25; // v18.3: 100 % opaque bodies, 1.25 px wicks
       const w = NT.wickSpan(py(k.h), py(k.l)); g.beginPath(); g.moveTo(Math.round(x) + 0.5, w[0]); g.lineTo(Math.round(x) + 0.5, w[1]); g.stroke();
       const br = NT.bodyRect(py(k.o), py(k.c), x, bw);
       g.fillRect(br.x, br.y, br.w, br.h);

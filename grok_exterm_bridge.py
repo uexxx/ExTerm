@@ -13,10 +13,12 @@
 * GET /evo (v18.2): the Lane 21 Auto-Evolution books (Stocks EVO / Crypto-DEX EVO). Every /signal adds the symbol's book
   parameters to the Grok context and returns them; they are drift-locked inside the Lane 18 bounds and read-only here.
 * --mock: no xAI call; a deterministic proposal (for tests and offline use).
+* v18.3: a heartbeat to ExTerm every 5 s (POST /api/v1/bridge/heartbeat, loopback + session token) is Gate 1 of LIVE TRADING;
+  the heartbeat carries only the version and the mock flag (never a key, never a proposal).
 Standard library only."""
-import hashlib, hmac, http.server, json, os, re, secrets, sys, time, urllib.error, urllib.request
+import hashlib, hmac, http.server, json, os, re, secrets, sys, threading, time, urllib.error, urllib.request
 
-VERSION = "18.2"
+VERSION = "18.3"
 XAI_URL = "https://api.x.ai/v1/chat/completions"
 SYMBOL = re.compile(r"^(oc:[a-z0-9_-]{2,30}:[A-Za-z0-9]{20,90}|[A-Z0-9]{2,12}-(USD|USDT|USDC|EUR)|[A-Z^][A-Z0-9.^=-]{0,11})$")
 PROMPT = ("You are a risk-aware trading assistant inside ExTerm. Propose at most ONE trade for the symbol as strict JSON only: "
@@ -104,7 +106,20 @@ class Bridge(http.server.BaseHTTPRequestHandler):
         except urllib.error.HTTPError as e: self._send(502, {"error": "upstream HTTP %d" % e.code})
         except Exception as e: self._send(400, {"error": str(e)[:200]})
 
+def heartbeat_once():
+    """v18.3 Gate 1: tell the ExTerm launcher this bridge is alive → True when the launcher accepted it"""
+    if not CFG["xtoken"]: return False
+    req = urllib.request.Request(CFG["exterm"] + "/api/v1/bridge/heartbeat", data=json.dumps({"version": VERSION, "mock": CFG["mock"]}).encode(), headers={"X-ExTerm": CFG["xtoken"], "Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=3) as r: return r.status == 200
+    except Exception: return False
+
+def heartbeat_loop(every=5.0):
+    while True:
+        heartbeat_once(); time.sleep(every)
+
 def main():
+    threading.Thread(target=heartbeat_loop, daemon=True, name="heartbeat").start()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", CFG["port"]), Bridge)
     print("ExTerm Grok bridge v%s on http://127.0.0.1:%d  (PAPER only · places no orders)" % (VERSION, CFG["port"]))
     print("X-Bridge-Token: " + CFG["token"])

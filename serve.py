@@ -314,7 +314,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 NOTIFY_OPENER = urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=CTX))
 LOCAL_OPENER = urllib.request.build_opener(NoRedirect(), urllib.request.HTTPHandler())
 
-VERSION = "18.2"
+VERSION = "18.3"
 STARTED = time.time()
 CACHE_STATS = {"hits": 0, "total": 0}  # /api/feed symbols answered from RAM vs asked for (Grok telemetry strip)
 OLD_DATA_DIR = pathlib.Path.home() / (".nova" + "term")  # pre-v15 data folder, moved to ~/.exterm on first start
@@ -2404,7 +2404,12 @@ def _cb_trades(sym, limit=1000):
         except Exception: continue
     return out
 
+def _gt_take():
+    """v18.3: every GeckoTerminal call spends one token of the ≤ 20 req / min budget (callers fall back to their cache / the vault)"""
+    if not GT_GATE.take(): raise RuntimeError("GeckoTerminal budget (20 req/min) spent: serving cache")
+
 def _gt_trades(chain, pool):
+    _gt_take(); chain = CHAIN_ALIAS.get(chain, chain)
     j = _jget("https://api.geckoterminal.com/api/v2/networks/%s/pools/%s/trades" % (urllib.parse.quote(chain), urllib.parse.quote(pool)), timeout=8); out = []
     from datetime import datetime as _dt
     for d in (j or {}).get("data") or []:
@@ -2476,7 +2481,7 @@ def resolve_pool(addr, chain=None, offline=False):
     return sym or guess
 
 def _gt_ohlcv(chain, pool, tf):
-    name, ag, base = GT_TF[tf]
+    name, ag, base = GT_TF[tf]; _gt_take(); chain = CHAIN_ALIAS.get(chain, chain)
     j = _jget("https://api.geckoterminal.com/api/v2/networks/%s/pools/%s/ohlcv/%s?aggregate=%d&limit=300" % (urllib.parse.quote(chain), urllib.parse.quote(pool), name, ag), timeout=8)
     return sorted([[int(r[0]), _hnum(r[1]), _hnum(r[2]), _hnum(r[3]), _hnum(r[4]), _hnum(r[5])] for r in (((j or {}).get("data") or {}).get("attributes") or {}).get("ohlcv_list") or []])
 
@@ -2555,8 +2560,25 @@ def _warm_ohlc(st, pool, offline, wants, lane):
         if C and not stale_px and now - C["at"] < (per(tf) if key not in due else 0): return key, None
         if lane == 10 and TF_SEC[tf] < 60: return key, {"rows": [], "src": "unsupported", "sample": offline, "at": now, "unsupported": True}  # seconds bars for equities come from the launcher's tick feed
         if offline: rows, g = guard_tail(sample_bars(sym, tf, 300, wants.get(key, 0.0))); return key, {"rows": rows, "src": "sample", "sample": True, "at": now, "px": wants.get(key, 0.0), "guard": g}
-        try: rows, src = (candles9 if lane == 9 else candles10)(sym, tf); rows, g = guard_tail(rows[-1500:]); return key, {"rows": rows, "src": src, "sample": False, "at": now, "guard": g}
-        except Exception as e: return key, ({"rows": C["rows"], "src": C["src"], "sample": C["sample"], "at": now, "stale": True} if C else {"rows": [], "src": "unavailable", "err": str(e)[:100], "sample": False, "at": now, "unsupported": "seconds" in str(e)})
+        V = _child_vault(st) if tf in VAULT_TFS else None  # v18.3: the SQLite WAL vault (warm boot in < 1 ms, live WebSocket bars, upstream fallback)
+        if C is None and V is not None:
+            try:
+                vr = V.get(sym, tf, 1500)
+                if len(vr) >= 50 and now - vr[-1][0] < max(3 * TF_SEC[tf], 120): return key, {"rows": vr, "src": "vault", "sample": False, "at": now - per(tf) + 0.5, "guard": 0, "vaultMs": round(V.last_ms, 4)}
+            except Exception: pass
+        try:
+            rows, src = (candles9 if lane == 9 else candles10)(sym, tf); rows, g = guard_tail(rows[-1500:])
+            if V is not None:
+                try: V.put(sym, tf, rows)
+                except Exception: pass
+            return key, {"rows": rows, "src": src, "sample": False, "at": now, "guard": g}
+        except Exception as e:
+            vr = []
+            if not C and V is not None:
+                try: vr = V.get(sym, tf, 1500)
+                except Exception: vr = []
+            if vr: return key, {"rows": vr, "src": "vault", "sample": False, "at": now, "stale": True}
+            return key, ({"rows": C["rows"], "src": C["src"], "sample": C["sample"], "at": now, "stale": True} if C else {"rows": [], "src": "unavailable", "err": str(e)[:100], "sample": False, "at": now, "unsupported": "seconds" in str(e)})
     for key, v in pool.map(one, list(wants)):
         if v is not None: cache[key] = v
     for key in list(cache):
@@ -3692,6 +3714,402 @@ def prewarm_syms(syms, tfs=WARM_TFS):
     return out
 
 
+# ═════════ v18.3: direct WebSocket multiplexer (Lanes 9 & 22) · SQLite WAL candle vault · reconnect reconciliation · upstream budgets ═════════
+import sqlite3 as _sql, socket as _sock, base64 as _b64, collections as _coll
+
+class RateGate:
+    """token bucket: per_min tokens a minute (burst `burst`); take() never blocks, a refused call is counted"""
+    def __init__(self, per_min, burst=None):
+        self.rate = per_min / 60.0; self.cap = float(burst or max(1, per_min // 6)); self.tok = self.cap; self.at = time.monotonic(); self.lock = threading.Lock(); self.taken = 0; self.denied = 0
+    def take(self, n=1.0):
+        with self.lock:
+            now = time.monotonic(); self.tok = min(self.cap, self.tok + (now - self.at) * self.rate); self.at = now
+            if self.tok >= n: self.tok -= n; self.taken += 1; return True
+            self.denied += 1; return False
+GT_GATE = RateGate(20, 3)      # GeckoTerminal public API: ≤ 20 req / min per process (callers fall back to their cache / the vault)
+DEX_GATE = RateGate(300, 50)   # DexScreener /tokens/v1: 300 req / min, 30 contract addresses per call
+JUP_GATE = RateGate(600, 60)   # Jupiter Price API v2 (lite-api.jup.ag), 100 mints per call
+DEX_BATCH, JUP_BATCH = 30, 100
+DEX_ID = {"eth": "ethereum", "solana": "solana", "base": "base", "bsc": "bsc", "arbitrum": "arbitrum"}
+
+def norm_oc(sym):
+    """oc:ethereum:… → oc:eth:…, oc:sol:… → oc:solana:… (the canonical chart prefixes); the pool / contract keeps its case"""
+    s = str(sym or "").strip()
+    if not s.lower().startswith("oc:"): return s
+    p = s.split(":", 2)
+    if len(p) < 3 or not p[2]: return s
+    return "oc:%s:%s" % (CHAIN_ALIAS.get(p[1].lower(), p[1].lower()), p[2])
+
+def dex_batch(chain, cas, fetch=None):
+    """DexScreener in batches of 30 contract addresses per call, inside the 300 req / min budget → {ca: {px, liq, pool, ch24, vol24}}"""
+    fetch = fetch or _jget; c = DEX_ID.get(CHAIN_ALIAS.get(str(chain).lower(), str(chain).lower()), str(chain).lower()); seen, out, calls = [], {}, 0
+    for a in cas or []:
+        a = str(a).strip()
+        if a and POOL_RX.match(a) and a not in seen: seen.append(a)
+    for i in range(0, len(seen), DEX_BATCH):
+        if not DEX_GATE.take(): break
+        calls += 1
+        try: rows = fetch("https://api.dexscreener.com/tokens/v1/%s/%s" % (urllib.parse.quote(c), ",".join(seen[i:i + DEX_BATCH])))
+        except Exception: continue
+        for r in rows if isinstance(rows, list) else ((rows or {}).get("pairs") or []):
+            if not isinstance(r, dict): continue
+            ca, px, liq = (r.get("baseToken") or {}).get("address"), _hnum(r.get("priceUsd")), _hnum((r.get("liquidity") or {}).get("usd"))
+            if ca and px > 0 and (ca not in out or liq > out[ca]["liq"]): out[ca] = {"px": px, "liq": liq, "pool": r.get("pairAddress"), "ch24": _hnum((r.get("priceChange") or {}).get("h24")), "vol24": _hnum((r.get("volume") or {}).get("h24"))}
+    return {"rows": out, "calls": calls, "asked": len(seen)}
+
+def jup_prices(mints, fetch=None):
+    """Jupiter Price API v2, 100 mints per call → {mint: usd}"""
+    fetch = fetch or _jget; ms = list(dict.fromkeys(m for m in (mints or []) if isinstance(m, str) and _B58.match(m))); out, calls = {}, 0
+    for i in range(0, len(ms), JUP_BATCH):
+        if not JUP_GATE.take(): break
+        calls += 1
+        try: j = fetch("https://lite-api.jup.ag/price/v2?ids=" + ",".join(ms[i:i + JUP_BATCH]))
+        except Exception: continue
+        for k, v in (((j or {}).get("data")) or {}).items():
+            px = _hnum((v or {}).get("price"))
+            if px > 0: out[k] = px
+    return {"rows": out, "calls": calls, "asked": len(ms)}
+
+# ---- the SQLite WAL candle vault (1s–1M), shared by the launcher (live sockets) and the Lane 9 / 10 processes ----
+VAULT_CAP = 150 * 1024 * 1024
+VAULT_TFS = ("1s", "5s", "15s", "1m", "5m", "15m", "1h", "4h", "1d", "1w", "1M")
+class CandleVault:
+    def __init__(self, path, cap=VAULT_CAP):
+        self.path, self.cap, self.lock, self.writes, self.prunes, self.dropped, self.last_ms = str(path), cap, threading.Lock(), 0, 0, 0, 0.0
+        pathlib.Path(self.path).parent.mkdir(parents=True, exist_ok=True)
+        self.db = _sql.connect(self.path, timeout=5, check_same_thread=False, isolation_level=None)
+        self.db.execute("PRAGMA auto_vacuum=INCREMENTAL")  # takes effect on a new file: pruned pages go back to the OS
+        self.db.execute("PRAGMA journal_mode=WAL"); self.db.execute("PRAGMA synchronous=NORMAL"); self.db.execute("PRAGMA busy_timeout=3000"); self.db.execute("PRAGMA temp_store=MEMORY")
+        self.db.execute("CREATE TABLE IF NOT EXISTS candles(sym TEXT NOT NULL, tf TEXT NOT NULL, t INTEGER NOT NULL, o REAL, h REAL, l REAL, c REAL, v REAL, PRIMARY KEY(sym, tf, t)) WITHOUT ROWID")
+    def mode(self): return self.db.execute("PRAGMA journal_mode").fetchone()[0]
+    def put(self, sym, tf, rows):
+        if tf not in VAULT_TFS: raise ValueError("unsupported timeframe for the vault")
+        data = [(sym, tf, int(r[0]), float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5] or 0)) for r in rows or () if len(r) >= 6 and r[4] and r[4] > 0]
+        if not data: return 0
+        with self.lock:
+            self.db.execute("BEGIN"); self.db.executemany("INSERT OR REPLACE INTO candles VALUES (?,?,?,?,?,?,?,?)", data); self.db.execute("COMMIT")
+        self.writes += len(data); return len(data)
+    def get(self, sym, tf, n=1500, since=None):
+        t0 = time.perf_counter()
+        with self.lock:
+            if since is None: rows = self.db.execute("SELECT t,o,h,l,c,v FROM candles WHERE sym=? AND tf=? ORDER BY t DESC LIMIT ?", (sym, tf, int(n))).fetchall()[::-1]
+            else: rows = self.db.execute("SELECT t,o,h,l,c,v FROM candles WHERE sym=? AND tf=? AND t>=? ORDER BY t LIMIT ?", (sym, tf, int(since), int(n))).fetchall()
+        self.last_ms = (time.perf_counter() - t0) * 1000
+        return [list(r) for r in rows]
+    def size(self):
+        s = 0
+        for suf in ("", "-wal", "-shm"):
+            try: s += os.path.getsize(self.path + suf)
+            except OSError: pass
+        return s
+    def _used(self):
+        pc, fl, ps = (self.db.execute("PRAGMA " + k).fetchone()[0] for k in ("page_count", "freelist_count", "page_size"))
+        try: wal = os.path.getsize(self.path + "-wal")
+        except OSError: wal = 0
+        return (pc - fl) * ps + wal
+    def prune(self, cap=None, keep=2000):
+        """auto-cap: over the cap, keep the newest `keep` bars per (symbol, timeframe), then drop the oldest 10 % until under 90 % of the
+        cap; freed pages are returned (incremental_vacuum) and the WAL is truncated (wal_checkpoint(TRUNCATE))"""
+        cap = cap or self.cap; dropped = 0; before = self.size()
+        if before <= cap: return {"dropped": 0, "before": before, "after": before, "cap": cap}
+        with self.lock:
+            for sym, tf, _n in self.db.execute("SELECT sym, tf, COUNT(*) FROM candles GROUP BY sym, tf HAVING COUNT(*) > ?", (keep,)).fetchall():
+                cut = self.db.execute("SELECT t FROM candles WHERE sym=? AND tf=? ORDER BY t DESC LIMIT 1 OFFSET ?", (sym, tf, keep - 1)).fetchone()
+                if cut: dropped += self.db.execute("DELETE FROM candles WHERE sym=? AND tf=? AND t<?", (sym, tf, cut[0])).rowcount
+            self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            for _ in range(40):
+                if self._used() <= cap * 0.9: break
+                n = self.db.execute("SELECT COUNT(*) FROM candles").fetchone()[0]
+                if not n: break
+                dropped += self.db.execute("DELETE FROM candles WHERE (sym, tf, t) IN (SELECT sym, tf, t FROM candles ORDER BY t LIMIT ?)", (max(1, n // 10),)).rowcount
+                self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            self.db.execute("PRAGMA incremental_vacuum"); self.db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self.prunes += 1; self.dropped += dropped
+        return {"dropped": dropped, "before": before, "after": self.size(), "cap": cap}
+    def stats(self):
+        with self.lock: n, series = self.db.execute("SELECT COUNT(*), COUNT(DISTINCT sym || '|' || tf) FROM candles").fetchone()
+        return {"path": pathlib.Path(self.path).name, "mode": self.mode(), "rows": n, "series": series, "bytes": self.size(), "cap": self.cap, "writes": self.writes, "prunes": self.prunes, "dropped": self.dropped, "lastLoadMs": round(self.last_ms, 4)}
+
+def _child_vault(st):
+    """the vault inside a lane process (opened lazily; None when it cannot be opened)"""
+    if "vault" not in st:
+        try: st["vault"] = CandleVault(pathlib.Path(st.get("data", ".")) / "candles.sqlite")
+        except Exception: st["vault"] = None
+    return st["vault"]
+
+# ---- a minimal RFC 6455 WebSocket client (standard library only) ----
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+def ws_frame(payload, opcode=1, mask=None):
+    """client → server frame (always masked, FIN set)"""
+    b = payload.encode("utf-8") if isinstance(payload, str) else bytes(payload); n = len(b); m = mask or os.urandom(4)
+    hd = bytes([0x80 | opcode]) + (bytes([0x80 | n]) if n < 126 else bytes([0x80 | 126]) + n.to_bytes(2, "big") if n < 65536 else bytes([0x80 | 127]) + n.to_bytes(8, "big"))
+    return hd + m + bytes(x ^ m[i & 3] for i, x in enumerate(b))
+def ws_parse(buf):
+    """one frame from the front of buf → (fin, opcode, payload, consumed) or None when incomplete; unmasks if masked"""
+    if len(buf) < 2: return None
+    fin, op, masked, n, p = bool(buf[0] & 0x80), buf[0] & 0x0F, bool(buf[1] & 0x80), buf[1] & 0x7F, 2
+    if n == 126:
+        if len(buf) < 4: return None
+        n = int.from_bytes(buf[2:4], "big"); p = 4
+    elif n == 127:
+        if len(buf) < 10: return None
+        n = int.from_bytes(buf[2:10], "big"); p = 10
+    if n > 16 * 1024 * 1024: raise ValueError("websocket frame too large")
+    mk = buf[p:p + 4] if masked else None; p += 4 if masked else 0
+    if len(buf) < p + n: return None
+    data = bytes(buf[p:p + n]); data = bytes(x ^ mk[i & 3] for i, x in enumerate(data)) if mk else data
+    return fin, op, data, p + n
+class WsConn:
+    def __init__(self, url, timeout=15, connect=None):
+        u = urllib.parse.urlparse(url); host, port = u.hostname, u.port or (443 if u.scheme == "wss" else 80); path = (u.path or "/") + ("?" + u.query if u.query else "")
+        raw = (connect or _sock.create_connection)((host, port), timeout); self.s = CTX.wrap_socket(raw, server_hostname=host) if u.scheme == "wss" else raw; self.s.settimeout(timeout); self.buf = bytearray()
+        key = _b64.b64encode(os.urandom(16)).decode()
+        self.s.sendall(("GET %s HTTP/1.1\r\nHost: %s\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: %s\r\nSec-WebSocket-Version: 13\r\nUser-Agent: ExTerm/%s\r\n\r\n" % (path, host, key, VERSION)).encode())
+        while b"\r\n\r\n" not in self.buf:
+            ch = self.s.recv(4096)
+            if not ch or len(self.buf) > 65536: raise ConnectionError("websocket handshake failed")
+            self.buf += ch
+        i = self.buf.index(b"\r\n\r\n"); head = bytes(self.buf[:i]).decode("latin-1"); del self.buf[:i + 4]
+        want = _b64.b64encode(hashlib.sha1((key + WS_GUID).encode()).digest()).decode()
+        if " 101 " not in head.split("\r\n", 1)[0] or want not in head: raise ConnectionError("websocket upgrade refused: " + head.split("\r\n", 1)[0][:80])
+    def send(self, text): self.s.sendall(ws_frame(text))
+    def recv(self):
+        parts = []
+        while True:
+            f = ws_parse(self.buf)
+            if f is None:
+                ch = self.s.recv(65536)
+                if not ch: raise ConnectionError("websocket closed by the venue")
+                self.buf += ch; continue
+            fin, op, data, k = f; del self.buf[:k]
+            if op == 9: self.s.sendall(ws_frame(data, 10)); continue
+            if op == 10: continue
+            if op == 8: raise ConnectionError("websocket close frame")
+            parts.append(data)
+            if fin: return b"".join(parts).decode("utf-8", "replace")
+    def close(self):
+        try: self.s.sendall(ws_frame(b"", 8)); self.s.close()
+        except Exception: pass
+
+# ---- venue subscriptions + trade parsers (taker side) ----
+def _iso_ms(s):
+    try:
+        import datetime as _dt
+        s = str(s).replace("Z", "+00:00"); m = re.match(r"^(.*\.\d{6})\d*(.*)$", s); s = m.group(1) + m.group(2) if m else s
+        return int(_dt.datetime.fromisoformat(s).timestamp() * 1000)
+    except Exception: return 0
+def _bn_sym(s):
+    s = str(s or "").upper()
+    for q in ("FDUSD", "USDT", "USDC", "USD"):
+        if s.endswith(q) and len(s) > len(q): return s[:-len(q)] + "-USD"
+    return ""
+WS_VENUES = ("coinbase", "binance", "kraken", "hyperliquid")
+def ws_sub(venue, syms):
+    """(url, [subscribe messages]) for one venue"""
+    b = [s.split("-")[0] for s in syms]
+    if venue == "coinbase": return "wss://ws-feed.exchange.coinbase.com", [json.dumps({"type": "subscribe", "product_ids": list(syms), "channels": ["matches", "heartbeat"]})]
+    if venue == "binance": return "wss://stream.binance.com:9443/stream?streams=" + "/".join(x.lower() + "usdt@aggTrade" for x in b), []
+    if venue == "kraken": return "wss://ws.kraken.com/v2", [json.dumps({"method": "subscribe", "params": {"channel": "trade", "symbol": [x + "/USD" for x in b]}})]
+    if venue == "hyperliquid": return "wss://api.hyperliquid.xyz/ws", [json.dumps({"method": "subscribe", "subscription": {"type": "trades", "coin": x}}) for x in b]
+    raise ValueError("unknown venue")
+def ws_parse_msg(venue, raw):
+    """one venue message → [(sym, ts_ms, px, qty, taker_side)]"""
+    try: j = json.loads(raw)
+    except Exception: return []
+    if not isinstance(j, dict): return []
+    out = []
+    if venue == "coinbase" and j.get("type") in ("match", "last_match"):
+        out.append((j.get("product_id") or "", _iso_ms(j.get("time")), _hnum(j.get("price")), _hnum(j.get("size")), "sell" if j.get("side") == "buy" else "buy"))  # Coinbase reports the maker side
+    elif venue == "binance":
+        d = j.get("data") if isinstance(j.get("data"), dict) else j
+        if d.get("e") == "aggTrade": out.append((_bn_sym(d.get("s")), int(_hnum(d.get("T"))), _hnum(d.get("p")), _hnum(d.get("q")), "sell" if d.get("m") else "buy"))
+    elif venue == "kraken" and j.get("channel") == "trade":
+        for d in j.get("data") or []:
+            if isinstance(d, dict): out.append((str(d.get("symbol") or "").replace("XBT", "BTC").replace("/", "-"), _iso_ms(d.get("timestamp")), _hnum(d.get("price")), _hnum(d.get("qty")), "buy" if d.get("side") == "buy" else "sell"))
+    elif venue == "hyperliquid" and j.get("channel") == "trades":
+        for d in j.get("data") or []:
+            if isinstance(d, dict): out.append((str(d.get("coin") or "") + "-USD", int(_hnum(d.get("time"))), _hnum(d.get("px")), _hnum(d.get("sz")), "buy" if d.get("side") == "B" else "sell"))
+    return [x for x in out if x[0] and TAPE_SYM.match(x[0]) and x[1] > 0 and x[2] > 0]
+
+# ---- reconnect reconciliation (same rules as the page's V183.gaps / V183.replay) ----
+def ws_gaps(last_t, now_t, tf_sec=60):
+    a, b, out = int(last_t // tf_sec) * tf_sec, int(now_t // tf_sec) * tf_sec, []
+    t = a + tf_sec
+    while t < b and len(out) < 5000: out.append(t); t += tf_sec
+    return out
+def bracket_replay(br, bars):
+    """a shadow bracket over bars [t, o, h, l, c, …] seen while the socket was down: the stop wins a bar that touches both"""
+    long = br.get("side") != "short"; st, tp = _hnum(br.get("stop")), _hnum(br.get("tp1"))
+    for b in bars or ():
+        t, h, l = int(b[0]), _hnum(b[2]), _hnum(b[3])
+        if st > 0 and (l <= st if long else h >= st): return {"state": "stopped", "t": t, "px": st}
+        if tp > 0 and (h >= tp if long else l <= tp): return {"state": "tp1", "t": t, "px": tp}
+    return {"state": "open"}
+
+class ShadowBrackets:
+    """Lane 19 shadow brackets held by the launcher, so a stop / TP1 fires even while the browser tab is in the background: checked on
+    every live WebSocket trade and replayed over the backfilled bars after a reconnect (persisted to brackets.json)"""
+    def __init__(self, path=None):
+        self.path, self.lock, self.items, self.fired = (str(path) if path else None), threading.Lock(), {}, 0
+        if self.path:
+            try: self.items = {k: v for k, v in json.loads(pathlib.Path(self.path).read_text(encoding="utf-8")).items() if isinstance(v, dict)}
+            except Exception: self.items = {}
+    def _save(self):
+        if self.path:
+            try: _jsave(pathlib.Path(self.path), self.items)
+            except Exception: pass
+    def add(self, a):
+        sym = norm_oc(str(a.get("sym") or "")[:120]); side = "short" if str(a.get("side")).lower() in ("short", "sell") else "long"; stop, tp1, qty = _hnum(a.get("stop")), _hnum(a.get("tp1")), _hnum(a.get("qty"))
+        if not TAPE_SYM.match(sym): raise ValueError("unsupported symbol")
+        if not (stop > 0 or tp1 > 0): raise ValueError("a bracket needs a stop or a TP1")
+        with self.lock:
+            if sum(1 for b in self.items.values() if b["state"] == "open") >= 500: raise ValueError("too many open brackets (500)")
+            bid = hashlib.sha256(("%s|%s|%s|%s|%s" % (sym, side, stop, tp1, time.time())).encode()).hexdigest()[:16]
+            self.items[bid] = {"id": bid, "sym": sym, "side": side, "stop": stop, "tp1": tp1, "qty": qty, "mode": "LIVE" if a.get("mode") == "LIVE" else "PAPER", "state": "open", "at": int(time.time()), "src": str(a.get("src") or "page")[:24]}
+            self._save(); return dict(self.items[bid])
+    def cancel(self, bid):
+        with self.lock:
+            b = self.items.get(str(bid))
+            if not b: raise ValueError("unknown bracket")
+            b["state"] = "cancelled"; self._save(); return dict(b)
+    def _fire(self, b, r, how):
+        b.update(state=r["state"], firedAt=r["t"], firedPx=r["px"], how=how); self.fired += 1
+    def tick(self, sym, px, ts_ms):
+        hit = []
+        with self.lock:
+            for b in self.items.values():
+                if b["state"] == "open" and b["sym"] == sym:
+                    r = bracket_replay(b, [[ts_ms // 1000, px, px, px, px]])
+                    if r["state"] != "open": self._fire(b, r, "live"); hit.append(dict(b))
+            if hit: self._save()
+        return hit
+    def replay(self, sym, bars):
+        hit = []
+        with self.lock:
+            for b in self.items.values():
+                if b["state"] == "open" and b["sym"] == sym:
+                    r = bracket_replay(b, [x for x in bars if int(x[0]) >= b["at"] - 60])
+                    if r["state"] != "open": self._fire(b, r, "reconnect-replay"); hit.append(dict(b))
+            if hit: self._save()
+        return hit
+    def public(self):
+        with self.lock: rows = sorted(self.items.values(), key=lambda b: -b["at"])[:200]
+        return {"rows": rows, "open": sum(1 for b in rows if b["state"] == "open"), "fired": self.fired}
+
+class WsMux:
+    """Lanes 9 & 22 live feed: one persistent socket per venue (Coinbase · Binance · Kraken · Hyperliquid); every trade lands in RAM
+    (last price, a 1-hour trade ring) and in 1s / 1m bars that pass the Lane 22 guard before the vault. A dropped socket reconnects
+    with exponential backoff; on reconnect the gap is backfilled over REST and every open shadow bracket is replayed over it"""
+    SYMS = tuple(c + "-USD" for c in ("BTC", "ETH", "SOL", "XRP", "DOGE", "AVAX", "LINK"))
+    def __init__(self, vault=None, brackets=None, syms=None, connect=None, backfill=None, offline=False):
+        self.vault, self.br, self.syms, self.offline = vault, brackets, list(syms or self.SYMS), offline
+        self.connect = connect or WsConn
+        self.backfill = backfill or (lambda sym, a, b: [r for r in candles9(sym, "1m")[0] if a <= r[0] <= b])
+        self.st = {v: {"state": "idle", "msgs": 0, "trades": 0, "reconnects": 0, "gaps": 0, "backfilled": 0, "last": 0.0, "down_at": 0.0, "err": "", "backoff": 1.0} for v in WS_VENUES}
+        self.last, self.ring, self.bars, self.closed, self.recon = {}, {}, {}, [], _coll.deque(maxlen=50)
+        self.lock, self.stop_ev = threading.Lock(), threading.Event()
+    def start(self):
+        if self.offline: return False
+        for v in WS_VENUES: threading.Thread(target=self._run, args=(v,), daemon=True, name="ws-" + v).start()
+        threading.Thread(target=self._flusher, daemon=True, name="ws-flush").start(); return True
+    def on_trade(self, sym, ts, px, qty, side):
+        with self.lock:
+            self.last[sym] = (px, ts); r = self.ring.get(sym)
+            if r is None: r = self.ring[sym] = _coll.deque(maxlen=20000)
+            r.append((ts, px, qty, side))
+            while r and ts - r[0][0] > 3600 * 1000: r.popleft()
+            for tf, sec in (("1s", 1), ("1m", 60)):
+                t = (ts // 1000) // sec * sec; k = (sym, tf); b = self.bars.get(k)
+                if b is None or b[0] != t:
+                    if b is not None: self.closed.append((sym, tf, b))
+                    self.bars[k] = [t, px, px, px, px, qty]
+                else: b[2] = max(b[2], px); b[3] = min(b[3], px); b[4] = px; b[5] += qty
+        if self.br is not None: self.br.tick(sym, px, ts)
+    def flush(self):
+        """closed bars → Lane 22 guard (with the vault's recent bars as context) → vault"""
+        with self.lock: done, self.closed = self.closed, []
+        if not done or self.vault is None: return 0
+        by = {}
+        for sym, tf, b in done: by.setdefault((sym, tf), []).append(b)
+        n = 0
+        for (sym, tf), rows in by.items():
+            ctx = self.vault.get(sym, tf, 60); allr = ctx + [list(r) for r in rows]
+            clean, _fx = outlier_clean(allr) if len(allr) >= 8 else (allr, [])
+            n += self.vault.put(sym, tf, clean[-len(rows):])
+        return n
+    def _flusher(self):
+        while not self.stop_ev.is_set():
+            try: self.flush()
+            except Exception: pass
+            self.stop_ev.wait(1.0)
+    def reconcile(self, venue, a, b):
+        """gap backfill + order-state reconciliation after a reconnect"""
+        s = self.st[venue]; s["gaps"] += 1; out = {"venue": venue, "from": int(a), "to": int(b), "missing": len(ws_gaps(a, b, 60)), "bars": 0, "brackets": []}
+        for sym in self.syms:
+            try: rows = [list(r) for r in self.backfill(sym, int(a) - 60, int(b) + 60)]
+            except Exception: rows = []
+            if not rows: continue
+            clean, _ = outlier_clean(rows) if len(rows) >= 8 else (rows, [])
+            if self.vault is not None: self.vault.put(sym, "1m", clean)
+            out["bars"] += len(clean); s["backfilled"] += len(clean)
+            if self.br is not None: out["brackets"] += self.br.replay(sym, clean)
+        self.recon.append(out); return out
+    def session(self, venue):
+        """one connect → subscribe → read cycle; returns when the socket drops (the caller backs off and calls again)"""
+        s = self.st[venue]; c = None
+        try:
+            url, msgs = ws_sub(venue, self.syms); s["state"] = "connecting"; c = self.connect(url)
+            for m in msgs: c.send(m)
+            s["state"] = "live"; s["err"] = ""; s["backoff"] = 1.0
+            if s["down_at"]: self.reconcile(venue, s["down_at"], time.time()); s["down_at"] = 0.0
+            while not self.stop_ev.is_set():
+                raw = c.recv(); s["msgs"] += 1; s["last"] = time.time()
+                for sym, ts, px, qty, side in ws_parse_msg(venue, raw): s["trades"] += 1; self.on_trade(sym, ts, px, qty, side)
+        except Exception as e:
+            s["err"] = str(e)[:120]; s["state"] = "reconnecting"; s["reconnects"] += 1
+            if not s["down_at"]: s["down_at"] = s["last"] or time.time()
+        finally:
+            if c is not None:
+                try: c.close()
+                except Exception: pass
+    def _run(self, venue):
+        import random as _r
+        while not self.stop_ev.is_set():
+            self.session(venue); s = self.st[venue]
+            self.stop_ev.wait(min(30.0, s["backoff"]) * (0.8 + 0.4 * _r.random())); s["backoff"] = min(30.0, s["backoff"] * 2)
+    def public(self):
+        return {"venues": {v: {k: (round(x, 3) if isinstance(x, float) else x) for k, x in s.items()} for v, s in self.st.items()}, "syms": self.syms, "last": {k: v[0] for k, v in self.last.items()}, "recon": list(self.recon)[-5:], "offline": self.offline}
+
+PULSE_TF = {"10s": 10, "60s": 60, "1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "24h": 86400, "1d": 86400, "7d": 604800, "30d": 2592000}
+def scanner_pulse(tf, mux=None, vault=None, offline=False, syms=None):
+    """% return + buy-pressure ratio per symbol over one window: live WebSocket trades first, then the vault, then (offline) seeded bars"""
+    if tf not in PULSE_TF: raise ValueError("unsupported timeframe")
+    t0 = time.perf_counter(); sec = PULSE_TF[tf]; now = time.time(); rows = []
+    for s in syms or ([c + "-USD" for c in CR_UNI] + list(EQ_UNI[:8])):
+        ret = bp = None; px = 0.0; src = ""; vol = vprev = 0.0; bprev = None  # v18.3: + window volume, previous-window volume / buy pressure (⚡ surge ratio)
+        if mux is not None and s in mux.ring:
+            with mux.lock: w2 = [x for x in mux.ring[s] if now * 1000 - x[0] <= 2 * sec * 1000]
+            w = [x for x in w2 if now * 1000 - x[0] <= sec * 1000]; pw = [x for x in w2 if now * 1000 - x[0] > sec * 1000]
+            if w:
+                b = sum(x[1] * x[2] for x in w if x[3] == "buy"); tot = sum(x[1] * x[2] for x in w); px = w[-1][1]; bp = b / tot if tot > 0 else 0.5; src = "ws"; vol = tot
+                if w[0][1] > 0: ret = (w[-1][1] / w[0][1] - 1) * 100
+            if pw: pt = sum(x[1] * x[2] for x in pw); vprev = pt; bprev = (sum(x[1] * x[2] for x in pw if x[3] == "buy") / pt) if pt > 0 else None
+        if ret is None and vault is not None:
+            vtf = "1m" if sec <= 86400 else "1h"; bars = vault.get(s, vtf, 4000, since=int(now - 2 * sec)); cut = now - sec
+            cur = [r for r in bars if r[0] >= cut]; prev = [r for r in bars if r[0] < cut]
+            if len(cur) >= 2: ret = (cur[-1][4] / cur[0][1] - 1) * 100; px = px or cur[-1][4]; src = src or "vault"; vol = vol or sum(r[4] * (r[5] or 0) for r in cur); vprev = vprev or sum(r[4] * (r[5] or 0) for r in prev)
+        if ret is None and offline:
+            tfb = "1m" if sec <= 3600 else "1h" if sec <= 7 * 86400 else "1d"; n = max(2, min(300, int(sec // TF_SEC[tfb]) + 1)); bars = sample_bars(s, tfb, 2 * n)
+            cur, prev = bars[n:], bars[:n]; ret = (cur[-1][4] / cur[0][1] - 1) * 100; px = cur[-1][4]; src = "sample"; vol = sum(r[4] * r[5] for r in cur); vprev = sum(r[4] * r[5] for r in prev)
+            if prev and prev[0][1] > 0: bprev = max(0.05, min(0.95, 0.5 + max(-1.0, min(1.0, (prev[-1][4] / prev[0][1] - 1) * 10)) * 0.4))
+        if ret is None: continue
+        if bp is None: bp = max(0.05, min(0.95, 0.5 + max(-1.0, min(1.0, ret / 10)) * 0.4))
+        rows.append({"sym": s, "ret": round(ret, 4), "bp": round(bp, 4), "px": px, "src": src, "vol": round(vol, 2), "volPrev": round(vprev, 2), "bpPrev": round(bprev, 4) if bprev is not None else None})
+    return {"tf": tf, "rows": rows, "ts": now, "ms": round((time.perf_counter() - t0) * 1000, 3)}
+
+BRIDGE = {"at": 0.0, "version": "", "mock": False, "beats": 0}
+VAULT = None; BRACKETS = None; MUX = None
+
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, fmt, *a):
         pass
@@ -3778,6 +4196,55 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self._send(200, body, "application/json", {"X-ExTerm-Lane": str(ln), "X-ExTerm-Cache": state, "Server-Timing": "lane%d;dur=%.3f;desc=%s" % (ln, ms, state)})
             if p == "/api/mesh" and method == "GET":  # v18.2: 26-lane mesh pulse: health, self-heal (dead lane processes respawned), LIVE readiness
                 return self._send(200, json.dumps(mesh_status()).encode())
+            if p.startswith("/api/v1/"):  # v18.3: universal timeframe pulse · LIVE gates · bridge heartbeat · WebSocket mux · vault · shadow brackets
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query); one = lambda k, d="": (q.get(k) or [d])[0]
+                if p == "/api/v1/scanner/pulse" and method == "GET":
+                    tf = one("tf")[:4]
+                    if tf not in PULSE_TF: raise ValueError("tf must be one of " + ", ".join(PULSE_TF))
+                    out = scanner_pulse(tf, MUX, VAULT, offline="--offline" in sys.argv); out["seq"] = int(_hnum(one("seq", "0")[:12])); out["surface"] = re.sub(r"[^a-z]", "", one("s")[:12])
+                    return self._send(200, json.dumps({"ok": True, "out": out}).encode(), "application/json", {"Server-Timing": "pulse;dur=%.3f" % out["ms"]})
+                if p == "/api/v1/live/gates" and method == "GET":
+                    age = time.time() - BRIDGE["at"] if BRIDGE["at"] else None; ready = {}
+                    try: ready = mesh_status()["ready"]
+                    except Exception: ready = {}
+                    return self._send(200, json.dumps({"ok": True, "out": {"bridge": {"alive": age is not None and age < 20, "age": round(age, 1) if age is not None else None, "version": BRIDGE["version"], "mock": BRIDGE["mock"], "beats": BRIDGE["beats"]}, "firewall": bool(ready.get("firewall")), "pinSet": bool(ready.get("pinSet")), "ledger": bool(ready.get("ledger")), "mode": ready.get("mode", "PAPER")}}).encode())
+                if p == "/api/v1/bridge/heartbeat" and method == "POST":
+                    if not self._loopback(): return self._send(403, b'{"error":"the bridge heartbeat is loopback-only"}')
+                    j = self._json_body(4096); BRIDGE.update(at=time.time(), version=_txt(j.get("version"), 16), mock=bool(j.get("mock")), beats=BRIDGE["beats"] + 1)
+                    return self._send(200, json.dumps({"ok": True, "out": {"beats": BRIDGE["beats"]}}).encode())
+                if p == "/api/v1/ws/status" and method == "GET":
+                    return self._send(200, json.dumps({"ok": True, "out": MUX.public() if MUX is not None else {"off": True}}).encode())
+                if p == "/api/v1/vault/stats" and method == "GET":
+                    if VAULT is None: return self._send(503, b'{"error":"candle vault is off"}')
+                    return self._send(200, json.dumps({"ok": True, "out": VAULT.stats()}).encode())
+                if p == "/api/v1/vault/candles" and method == "GET":
+                    if VAULT is None: return self._send(503, b'{"error":"candle vault is off"}')
+                    sym, tf = norm_oc(one("sym")[:120]), one("tf")[:4]
+                    if tf not in VAULT_TFS or not TAPE_SYM.match(sym): raise ValueError("unsupported symbol / timeframe")
+                    rows = VAULT.get(sym, tf, min(5000, max(1, int(_hnum(one("n", "1500")[:5], 1500)))))
+                    return self._send(200, json.dumps({"ok": True, "out": {"sym": sym, "tf": tf, "rows": rows, "ms": round(VAULT.last_ms, 4)}}).encode())
+                if p == "/api/v1/brackets":
+                    if BRACKETS is None: return self._send(503, b'{"error":"shadow brackets are off"}')
+                    if method == "GET": return self._send(200, json.dumps({"ok": True, "out": BRACKETS.public()}).encode())
+                    j = self._json_body(8192); op = j.get("op")
+                    if op == "add": return self._send(200, json.dumps({"ok": True, "out": BRACKETS.add(j)}).encode())
+                    if op == "cancel": return self._send(200, json.dumps({"ok": True, "out": BRACKETS.cancel(j.get("id"))}).encode())
+                    raise ValueError("op must be add or cancel")
+                if p == "/api/v1/candles" and method == "GET":  # v18.3 zero-429 candles: SQLite WAL vault first (< 1 ms), then the Lane 9 / 10 RAM snapshot, never a blocking upstream call
+                    t0 = time.perf_counter(); raw, tf = one("sym")[:200], one("tf")[:4]; sym = norm_oc(norm_sym(raw)[0] or raw)
+                    if tf not in TF_SEC or not TAPE_SYM.match(sym): raise ValueError("unsupported symbol / timeframe")
+                    n = min(5000, max(1, int(_hnum(one("n", "1500")[:5], 1500)))); rows, src = [], ""
+                    if VAULT is not None and tf in VAULT_TFS: rows = VAULT.get(sym, tf, n); src = "vault" if rows else ""
+                    if len(rows) < min(n, 50):
+                        ln = 9 if (sym.startswith("oc:") or "-" in sym) else 10; L = FAST.get(ln)
+                        if L is not None:
+                            L.want(sym + "|" + tf, 0.0); body, state, _ms = L.get("c:" + sym + "|" + tf, lambda: {"sym": sym, "tf": tf, "rows": [], "warming": True})
+                            try: lr = json.loads(body).get("rows") or []
+                            except Exception: lr = []
+                            if len(lr) > len(rows): rows, src = [[r.get("t"), r.get("o"), r.get("h"), r.get("l"), r.get("c"), r.get("v", 0)] if isinstance(r, dict) else r for r in lr][-n:], "lane%d:%s" % (ln, state)
+                        if len(rows) < min(n, 50) and "--offline" in sys.argv: rows, src = [list(b) for b in sample_bars(sym, tf, min(n, 1500))], "sample"
+                    return self._send(200, json.dumps({"ok": True, "out": {"sym": sym, "tf": tf, "rows": rows, "src": src or "warming", "ms": round((time.perf_counter() - t0) * 1000, 3)}}).encode(), "application/json", {"Server-Timing": "candles;dur=%.3f;desc=%s" % ((time.perf_counter() - t0) * 1000, src or "warming")})
+                return self._send(404, b'{"error":"not found"}')
             m9 = re.match(r"^/api/lane(9|1[0-9]|2[0-6])/([a-z0-9]{2,12})$", p)
             if m9:  # v17.9: Lanes 9–19 + v18.2 Lanes 20–26 (snapshots for GET, request / response through the lane process for POST)
                 ln, what = int(m9.group(1)), m9.group(2); L = FAST.get(ln)
@@ -4110,17 +4577,11 @@ MANIFEST = json.dumps({"name": "ExTerm", "short_name": "ExTerm", "start_url": "/
                        "icons": [{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"}, {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}).encode()
 # Network-first: the page always comes fresh from the launcher (it carries a per-launch token), the cached copy is only
 # an offline fallback. API, proxy, local-model and webhook calls are never cached or intercepted.
-SW_JS = b"""const C = 'exterm-v15';
-self.addEventListener('install', (e) => { self.skipWaiting(); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (/^\\/(api|proxy|ollama|hook|llm-signal)(\\/|$|\\?)/.test(u.pathname)) return;
-  if (e.request.mode === 'navigate' || u.pathname === '/' || /\\.(png|webmanifest)$/.test(u.pathname)) {
-    e.respondWith(fetch(e.request).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(C).then((c) => c.put(e.request, cp)); } return r; }).catch(() => caches.match(e.request).then((m) => m || new Response('ExTerm is offline: start the launcher again.', { status: 503, headers: { 'Content-Type': 'text/plain' } }))));
-  }
-});
+# v18.3: ExTerm no longer uses a service worker (a stale cache could serve an old bundle). A browser that still has the old one fetches
+# this script on its next update check: it deletes every cache and unregisters itself; the page also unregisters it on boot.
+SW_JS = b"""// ExTerm v18.3: retired service worker - removes its caches and itself
+self.addEventListener('install', () => { self.skipWaiting(); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).then(() => self.registration.unregister())); });
 """
 ICON_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#07080B"/><path d="M150 380V132l212 248V132" fill="none" stroke="#F5C84B" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 
@@ -4341,6 +4802,18 @@ if __name__ == "__main__":
                 except Exception: pass
                 time.sleep(30)
         threading.Thread(target=_journal_fwd, daemon=True, name="journal-fwd").start()
+    try:  # v18.3: SQLite WAL candle vault + Lane 19 shadow brackets + direct WebSocket multiplexer (Coinbase · Binance · Kraken · Hyperliquid)
+        VAULT = CandleVault(DATA_DIR / "candles.sqlite"); BRACKETS = ShadowBrackets(DATA_DIR / "brackets.json")
+        MUX = WsMux(VAULT, BRACKETS, offline="--offline" in sys.argv or "--no-ws" in sys.argv)
+        if MUX.start(): print("live WebSocket feeds: " + " · ".join(WS_VENUES) + "  (candle vault: %s)" % VAULT.path)
+        def _vault_cap():
+            while True:
+                time.sleep(60)
+                try: VAULT.prune()
+                except Exception: pass
+        threading.Thread(target=_vault_cap, daemon=True, name="vault-cap").start()
+    except Exception as e:
+        print("candle vault / WebSocket feeds unavailable: %s" % str(e)[:120])
     if FEED is not None:
         if ALERTS:
             _slow = ALERTS.fetch

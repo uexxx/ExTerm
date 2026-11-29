@@ -4,19 +4,19 @@
 
 <div align="center">
 
-# ExTerm v18.2
+# ExTerm v18.3
 
-### The $0, local-first trading workstation for crypto, stocks, on-chain DEX tokens, options and futures, with a Quant Lab that coaches you, a Bot Fleet you arm deliberately, and a native Android app.
+### The $0, local-first trading workstation for stocks, crypto and on-chain DEX tokens, with a Quant Lab that coaches you, a Bot Fleet you arm deliberately, and a native Android app.
 
 **Your money never leaves your broker, exchange or wallet.** ExTerm holds no funds and no keys: it paper-trades by default,
 and live signals go only to a bot you run yourself on `127.0.0.1`, HMAC-signed and locked behind a 5-step arming wizard.
 
 <img src="docs/screenshots/01-hero-chart-gex-dom.png" alt="ExTerm Markets terminal at 1440×900 (2× Retina): BTC candles with the plotted morning levels (previous day high, low and close, pivot, R1, S1), the GEX flip, call wall and put wall lines, the one-line Reach strip with the R:R, 2×2 and smart-trail tools under the navigation, the 6-timeframe confluence pill in the header and the Live Tape" width="100%">
 
-**[Launch](#-30-second-local-launch)** · **[What's new](#-whats-new-in-v182)** · **[Screenshots](#-v182-tour)** · **[Android](#-android-app)** · **[Verify](#-how-to-verify-official-builds)** · **[Build & test](#-build--test)** · **[Security](#-security)** · **[License](#-license)**
+**[Launch](#-30-second-local-launch)** · **[What's new](#-whats-new-in-v183)** · **[Screenshots](#-v182-tour)** · **[Android](#-android-app)** · **[Verify](#-how-to-verify-official-builds)** · **[Build & test](#-build--test)** · **[Security](#-security)** · **[License](#-license)**
 
 <p>
-  <a href="https://github.com/uexxx/ExTerm/releases/latest"><img src="https://img.shields.io/badge/download-v18.2-F5C84B?style=for-the-badge" alt="Download v18.2"></a>
+  <a href="https://github.com/uexxx/ExTerm/releases/latest"><img src="https://img.shields.io/badge/download-v18.3-F5C84B?style=for-the-badge" alt="Download v18.3"></a>
   <a href="https://github.com/uexxx/ExTerm/releases/latest"><img src="https://img.shields.io/badge/Android-APK-2fd08a?style=for-the-badge" alt="Android APK"></a>
   <img src="https://img.shields.io/badge/price-%240-2fd08a?style=for-the-badge" alt="$0">
   <img src="https://img.shields.io/badge/indicators-137-F5C84B?style=for-the-badge" alt="137 indicators">
@@ -58,6 +58,43 @@ Useful flags: `python3 serve.py 9000` (other port) · `--no-browser` · `--docto
 > proxies only an allow-list of public market-data hosts, on `localhost`, behind a fresh per-launch token.
 
 ---
+
+## 🎯 What's new in v18.3
+
+Stocks, Crypto and On-Chain DEX only (Options, Futures, Simple | Pro, the legacy Live Tape header and Academy stay out), one
+48px top bar, a PAPER TRADING | LIVE TRADING 2-gate switch and the 3D Gyroscopic Neural Reactor in 03 Terminal Brain.
+
+- **02 24/7 Bot Radar → Bot Sweep Radar | Market Bubbles & Surge Pulse.** All | Stocks | Crypto | On-Chain DEX, Tiles | Radar |
+  Bubbles | Table, Buy pressure 1m–24h, Density 1×–3×, cursor wheel zoom clamped to 0.65×–2.0× with Reset View (0). One cached
+  frame feeds all 4 views, the buy pressure, the ⚡ Velocity Surge Ratio and the Smart-Money / Insider double gold halos, and the
+  timeframes either side are pre-computed in RAM, so a timeframe click is a lookup. Hover pre-warms SQLite WAL candles;
+  **Enter** opens the chart, **E** queues a Lane 18-guarded 1.5× ATR bracket (Paper or Live), **W** pins to the watchlist and the
+  Alpha Recs scanner queue. **Safe Only (Rug Shield v2)** quarantines honeypots, pools under $25K and > 4σ wash volume (shown
+  dashed Crimson when off). Also in the bottom ◎ Tracker and Ctrl+K → Bubbles / Pulse / Surges.
+- **01 24/7 Alpha Recs:** All | Stocks | Crypto | On-Chain DEX pills, a Screener toolbar (Min Score, Min Liquidity, RSI / Trend
+  regime, ticker / CA search) and a collapsible Session Briefing with Enter / E hotkeys and plain-English proof.
+- **03 Terminal Brain → 3D Neural Reactor | Backtest & Pine Script v5 Lab.** Paste and run Pine Script v5 (`strategy()`,
+  `indicator()`, `ta.ema/sma/rsi/macd/atr/bb/vwap/crossover/crossunder`, `strategy.entry/exit/close`, `input.int/float/bool`)
+  with ORB/AVWAP, RSI(2), Crypto Momentum and On-Chain DEX Sniper presets. Backtests run on 100–5,000 SQLite WAL bars, 1s–1M,
+  with % equity or $ risk sizing, commission or DEX gas, slippage in bp, a 1,000-path Monte Carlo, a walk-forward OOS split, an
+  equity + drawdown chart and a trade ledger (win rate, profit factor, Sharpe, Sortino, max DD, EV), then Deploy to Bot
+  (Paper / Live) or Send to EVO.
+- **04 24/7 Optional Live Bot → Positions & Bots | Prop Challenges** (PAPER and LIVE). An Open Positions & Risk Console with
+  Close 50% / Close 100% / Stop → BE / FLATTEN ALL. Autonomous bot controls (Auto-Scan 24/7, Auto-Execute ≥ Score, Grok
+  bridge, strategy toggles, max concurrent positions, daily loss cap, emergency kill switch) and a Copy-Bot that mirrors top
+  30d PnL wallets and SEC Form 4 insiders behind Rug Shield v2 + the Lane 18 firewall. Closed trades carry a SHA-256 hash-chain
+  audit, next to Stocks / Crypto EVO cards. Prop challenges cover $25K–$200K (Phase 1, Phase 2, Funded or custom) with meters
+  for profit target, daily loss (auto-flatten + lock at 90% of the limit, before the breach), trailing / static drawdown,
+  consistency ≤ 30% and min trading days, and the caps apply to manual, autonomous and copy orders alike.
+- **05 Co-Pilot:** a compact Positions strip with Open Full Positions Section →, and a sticky BUY | SELL (Stocks & Crypto) /
+  SWAP BUY | SWAP SELL (On-Chain DEX) ticket header.
+- **One monotonic tfSeq++ store** for every timeframe button (Co-Pilot 1s–1M, Pulse 1m–24h + Density, Live Tape 10s–1h,
+  PnL Wallets 24h–30d, Bot Radar 1h–7d, Backtest Lab): stale answers can never paint over a newer click.
+- **Launcher:** `GET /api/v1/candles` normalises `oc:<chain>:<CA>`, answers from the auto-pruned < 150 MB SQLite WAL vault
+  first, then the Lane 9 / 10 RAM snapshot (never a blocking upstream call, so no 429s), next to the Coinbase / Binance /
+  Kraken / Hyperliquid WebSocket multiplexer, batched DexScreener (30 CAs per call, 300 req/min) + Jupiter v2, reconnect
+  gap-backfill and server-side Lane 19 shadow-bracket stops. The scanner pulse now also returns window volume and the previous
+  window's volume / buy pressure for the surge ratio.
 
 ## 🎯 What's new in v18.2
 

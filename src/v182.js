@@ -363,7 +363,7 @@ const V182UI = (() => {
       if (!this.ledAt || Date.now() - this.ledAt > 10000) { this.ledAt = Date.now(); api('/api/lane19/ledger', null, 2000).then((j) => { U.ledger = j.out; }).catch(() => { U.ledger = null; }); }
     },
     chain(tr) { let h = '0'.repeat(64); for (const t of tr.slice().reverse()) h = V182.sha256(h + '|' + [t.ts, t.sym, t.side, t.qty, t.price, t.pnl].join('|')); return h; },
-    exportRows() { const d = this.data || this.compute(), tr = (() => { try { return ACC.trades.slice(-1000); } catch (e) { return []; } })(); return { open: d.raw[U.pfBook].pos, closed: U.pfBook === 'PAPER' ? tr : (typeof V163C !== 'undefined' && V163C.fills) || [], book: U.pfBook, kpis: d.books[U.pfBook], chain: this.chain(tr.filter((t) => t.pnl != null).slice(-40).reverse()), at: new Date().toISOString(), version: '18.2' }; },
+    exportRows() { const d = this.data || this.compute(), tr = (() => { try { return ACC.trades.slice(-1000); } catch (e) { return []; } })(); return { open: d.raw[U.pfBook].pos, closed: U.pfBook === 'PAPER' ? tr : (typeof V163C !== 'undefined' && V163C.fills) || [], book: U.pfBook, kpis: d.books[U.pfBook], chain: this.chain(tr.filter((t) => t.pnl != null).slice(-40).reverse()), at: new Date().toISOString(), version: typeof V183 !== 'undefined' ? V183.VERSION : '18.2' }; },
     act(k, p, b) {
       const t0 = performance.now(); U.acts++;
       try {

@@ -2,6 +2,28 @@
 
 ExTerm holds no funds and no keys in every version. Up to v15.7 it was paper only; from v16.0 it can send HMAC-signed signals to a bot you run on your own machine, only after four explicit gates, and it starts in PAPER. v16.1 adds eight fail-safe engines on that path; v16.3 closes the loop with ACK + fill sync and a live cockpit; v16.4 adds DEX discovery, a local Copilot and a realistic backtester; v16.5 lets any AI or bot advise through one deterministic firewall; v16.6 adds a live transactions tape for every market.
 
+## v18.3 — Market Bubbles & Surge Pulse, Pine Script v5 Backtest Lab, Positions & Risk Console, Autonomous / Copy-Bot & Prop Challenges — 29 Nov 2026
+
+Focus: Stocks, Crypto and On-Chain DEX (Options, Futures, Simple | Pro, the legacy Live Tape header and Academy stay out).
+
+- **One 48px top bar**, **PAPER TRADING | LIVE TRADING** with a hard 2-gate lock (Gate 1: Grok bridge heartbeat or a live
+  signer; Gate 2: AES-256 vault, Lane 18 firewall, TERMS_OF_USE.md acknowledgment, PIN) and the **3D Gyroscopic Neural Reactor**
+  (03 Terminal Brain), from the first v18.3 drop.
+- **02 → Market Bubbles & Surge Pulse** (`src/v183pcore.js` / `src/v183p.js`): one cached frame per (timeframe, class, Safe
+  Only, density) feeds Bubbles, Tiles, Radar and Table plus buy pressure, the ⚡ Velocity Surge Ratio and the Smart-Money /
+  Insider halos; adjacent timeframes are pre-computed. Hover pre-warm, Enter / E / W hotkeys, Rug Shield v2 Safe Only toggle.
+- **01 → Screener + Session Briefing**, All | Stocks | Crypto | On-Chain DEX pills, On-Chain DEX in Ctrl+K.
+- **03 → Backtest & Pine Script v5 Lab**: Pine v5 subset compiler / evaluator, 4 presets, next-bar-open backtest engine,
+  1,000-path Monte Carlo, walk-forward OOS, Deploy to Bot (Paper / Live), Send to EVO.
+- **04 → Positions & Bots | Prop Challenges** in PAPER and LIVE (LIVE exits go to your bot through Lane 19), autonomous bot
+  + copy-bot through Rug Shield v2 and the Lane 18 firewall, SHA-256 hash-chain audit, prop meters with auto-flatten + lock.
+- **05 → Positions strip + sticky BUY | SELL / SWAP BUY | SWAP SELL header.**
+- **One monotonic tfSeq store** for every timeframe surface.
+- **serve.py**: `GET /api/v1/candles` (vault → Lane 9 / 10 snapshot → offline sample, `oc:` prefixes normalised); the scanner
+  pulse adds `vol`, `volPrev` and `bpPrev`.
+- **Tests**: `test/v183.test.js` (functional + security, including token auth on the live launcher); the two version checks in
+  `test/v182.test.js` now expect 18.3.
+
 ## v18.2 — 26-Lane Zero-Clutter Cockpit, UI-Speed Crawl, Portfolio & Risk Console (Lane 26) & Auto-Evolution — 24 Nov 2026
 
 v18.2 also ships v18.1 below; it was not released on its own.
