@@ -1,42 +1,50 @@
-ExTerm — Proprietary Software License
+ExTerm Labs Proprietary Software License & Copyright Notice
 Copyright (c) 2026 ExTerm Labs. All Rights Reserved.
 
-Free for personal, non-commercial use. Copying, modifying, reverse-engineering, cloning, or redistributing source or
-derivative works without express written permission from ExTerm Labs is strictly prohibited.
+ALL RIGHTS RESERVED — BINARY / RUNTIME DISTRIBUTION ONLY.
+REVERSE ENGINEERING, DECOMPILATION & SOURCE REDISTRIBUTION PROHIBITED.
 
-This license applies to ExTerm v17.0 and every later version.
+This license applies to ExTerm v17.0 and every later version, including the ExTerm v18.9.0 Runtime
+(ExTerm-v18.9.0-Runtime.zip) and every file inside it.
 
-1. Grant. ExTerm Labs grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable licence to
-   download and run unmodified official builds of ExTerm on devices you own or control, solely for your own personal,
-   non-commercial use.
+1. Distribution form. ExTerm is distributed only as an official compiled runtime: a hardened, minified browser bundle
+   and bytecode-compiled launcher modules, with their documentation and integrity manifest (SHA256SUMS.txt). No
+   source code is published or licensed. The public repository contains documentation and screenshots only.
 
-2. Restrictions. Without the express prior written permission of ExTerm Labs you may not:
-   a. copy, modify, adapt, translate or create derivative works of the software or its source code;
-   b. reverse-engineer, decompile, disassemble or otherwise attempt to derive the source of any build, except to the
+2. Grant. ExTerm Labs grants you a personal, revocable, non-exclusive, non-transferable, non-sublicensable licence to
+   download and run unmodified official runtime builds of ExTerm on devices you own or control, solely for your own
+   personal, non-commercial use.
+
+3. Restrictions. Without the express prior written permission of ExTerm Labs you may not:
+   a. reverse-engineer, decompile, disassemble, de-minify or otherwise attempt to derive, reconstruct or recover the
+      source code, algorithms, models or parameters of any build (including its bytecode and bundles), except to the
       extent applicable law expressly permits it despite this restriction;
-   c. clone, mirror, fork, host, rent, lease, sell, sublicense, distribute or redistribute the software, its source
-      code or any derivative work, in whole or in part;
+   b. copy, modify, adapt, translate or create derivative works of the software;
+   c. clone, mirror, fork, host, rent, lease, sell, sublicense, distribute or redistribute the software, its bytecode,
+      any source code or any derivative work, in whole or in part;
    d. use the software, or any output of it, in a commercial product or service, or to provide services to third
       parties;
-   e. remove, obscure or alter any copyright, licence or proprietary notice, the SHA256SUMS integrity manifest, or the
-      in-app About notice.
+   e. remove, obscure or alter any copyright, licence or proprietary notice, the SHA256SUMS.txt integrity manifest, or
+      the in-app About notice;
+   f. circumvent the integrity checks, Content-Security-Policy or any technical protection of the software.
 
-3. Brand. The names ExTerm, ExTerm.labs, @exterm.labs and the Candle X logo are trademarks of ExTerm Labs and are not
-   licensed by this document. See BRAND_GUIDELINES.md.
+4. Brand. The names ExTerm, ExTerm Labs, ExTerm.labs, @exterm.labs and the Candle X logo are trademarks of ExTerm Labs
+   and are not licensed by this document.
 
-4. Ownership. The software is licensed, not sold. ExTerm Labs retains all right, title and interest in it, including
-   all intellectual-property rights. All rights not expressly granted are reserved.
+5. Ownership. The software is licensed, not sold. ExTerm Labs retains all right, title and interest in it, including
+   all intellectual-property rights, trade secrets and copyrights. All rights not expressly granted are reserved.
 
-5. Not financial advice. ExTerm is a research and paper-trading tool. Nothing in it is investment, trading, tax or
-   legal advice. You alone are responsible for any order you place with any broker, exchange or wallet.
+6. Not financial advice. ExTerm is a research and paper-trading tool. Nothing in it is investment, trading, tax or
+   legal advice. You alone are responsible for any order you place with any broker, exchange, venue or wallet.
+   See TERMS_OF_USE.md.
 
-6. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+7. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
 
-7. Limitation of liability. IN NO EVENT SHALL EXTERM LABS BE LIABLE FOR ANY CLAIM, DAMAGES (INCLUDING TRADING LOSSES)
+8. Limitation of liability. IN NO EVENT SHALL EXTERM LABS BE LIABLE FOR ANY CLAIM, DAMAGES (INCLUDING TRADING LOSSES)
    OR OTHER LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
 
-8. Termination. This licence ends automatically if you breach it. On termination you must stop using and delete all
+9. Termination. This licence ends automatically if you breach it. On termination you must stop using and delete all
    copies of the software.
 
 Commercial licensing and permission requests: https://github.com/uexxx/ExTerm/issues
